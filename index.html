@@ -569,21 +569,26 @@
 
     <!-- ---------- 分頁 1：首頁排程 ---------- -->
     <section id="tab-home" class="space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2.5 glass-card rounded-2xl p-3.5">
-        <div class="flex flex-wrap items-center gap-2.5">
-          <button type="button" onclick="openReminderModal('pending')" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#fef3c7] text-[#92400e] border border-[#fde68a] hover:bg-[#fde68a] transition">
-            <span>⏳ 待審核／異動申請</span>
-            <span id="pendingCountBadge" class="px-2 py-0.5 rounded-full bg-[#d97706] text-white text-[11px]">0</span>
-          </button>
-          <button type="button" onclick="openReminderModal('upcoming')" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#ecfdf5] text-[#065f46] border border-[#a7f3d0] hover:bg-[#d1fae5] transition">
-            <span>🔔 今日即將到來</span>
-            <span id="upcomingCountBadge" class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px]">0</span>
-          </button>
+      <div class="glass-card rounded-2xl p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-sm sm:text-base font-extrabold text-[#33241d]">📅 當日看板</h2>
+            <div class="inline-flex items-center gap-1 rounded-xl bg-[#f3ece5] p-1">
+              <button type="button" onclick="shiftBoardDate(-1)" class="px-2.5 py-1 rounded-lg text-xs font-extrabold text-[#5c4638] hover:bg-white">◀</button>
+              <button type="button" onclick="jumpBoardDateToday()" class="px-2.5 py-1 rounded-lg text-xs font-extrabold text-[#8c5e43] hover:bg-white">今天</button>
+              <button type="button" onclick="shiftBoardDate(1)" class="px-2.5 py-1 rounded-lg text-xs font-extrabold text-[#5c4638] hover:bg-white">▶</button>
+            </div>
+            <span id="boardDateLabel" class="text-xs font-extrabold text-[#6a4f3f] tabular-nums"></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="openReminderModal('pending')" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold bg-[#fef3c7] text-[#92400e] border border-[#fde68a] hover:bg-[#fde68a] transition">
+              <span>⏳ 待審核</span>
+              <span id="pendingCountBadge" class="px-2 py-0.5 rounded-full bg-[#d97706] text-white text-[11px]">0</span>
+            </button>
+            <button onclick="openBookingModal(state.selectedDate)" class="px-4 py-2 rounded-xl text-xs font-bold btn-primary shadow">+ 新增預約</button>
+          </div>
         </div>
-
-        <button onclick="openBookingModal()" class="px-4 py-2 rounded-xl text-xs font-bold btn-primary shadow">
-          + 新增預約
-        </button>
+        <div id="boardStatsRow" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -617,7 +622,7 @@
 
         <div class="lg:col-span-5 glass-card rounded-2xl p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 id="selectedDateTitle" class="font-bold text-base text-[#33241d]">當日已排入預約</h3>
+            <h3 id="selectedDateTitle" class="font-bold text-base text-[#33241d]">當日時序</h3>
             <button type="button" onclick="openBookingModal(state.selectedDate)" class="px-4 py-2.5 rounded-xl text-sm font-extrabold btn-primary shadow">
               + 新增預約
             </button>
@@ -785,6 +790,12 @@
             <div class="text-[10px] font-bold text-[#8b7365]">說明</div>
             <div class="text-[10px] text-[#6a4f3f] mt-0.5 leading-snug">實收＝服務結算＋儲值／套票現金入帳</div>
           </div>
+        </div>
+
+        <div id="finPayBreakdownRow" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1"></div>
+        <div id="finUnsettledBox" class="hidden"></div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="exportFinanceCsv()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white border border-[#decbb9] text-[#5c4638] hover:bg-[#f5eee7]">⬇️ 匯出本期 CSV</button>
         </div>
 
         <div id="financeYearAnalysisPanel" class="hidden pt-2 border-t border-[#ead9c8] space-y-3">
@@ -1108,9 +1119,10 @@
             </div>
           </div>
 
-          <div class="flex gap-2 border-b border-[#efe5da] pb-2">
-            <button type="button" id="siteChildBtn-line" onclick="switchSiteSettingsChild('line')" class="px-3 py-2 rounded-xl text-xs font-extrabold bg-[#8c5e43] text-white">預約成功 LINE 訊息範本</button>
+          <div class="flex flex-wrap gap-2 border-b border-[#efe5da] pb-2">
+            <button type="button" id="siteChildBtn-line" onclick="switchSiteSettingsChild('line')" class="px-3 py-2 rounded-xl text-xs font-extrabold bg-[#8c5e43] text-white">預約成功 LINE 範本</button>
             <button type="button" id="siteChildBtn-notice" onclick="switchSiteSettingsChild('notice')" class="px-3 py-2 rounded-xl text-xs font-extrabold bg-[#f3ece5] text-[#5c4638]">客戶端注意事項</button>
+            <button type="button" id="siteChildBtn-reminder" onclick="switchSiteSettingsChild('reminder')" class="px-3 py-2 rounded-xl text-xs font-extrabold bg-[#f3ece5] text-[#5c4638]">🔔 自動預約提醒</button>
           </div>
           <div id="siteChildPanel-line" class="space-y-2">
             <label class="block text-sm font-extrabold text-[#33241d]">預約成功 LINE 訊息範本</label>
@@ -1122,6 +1134,43 @@
             <label class="block text-sm font-extrabold text-[#33241d]">客戶端「注意事項」內容</label>
             <p class="text-[11px] text-[#8b7365]">支援換行。建議包含預約規則、到店須知、付款方式等。</p>
             <textarea id="settingNoticeText" rows="14" class="w-full px-3.5 py-3 rounded-2xl border border-[#decbb9] text-sm bg-white leading-relaxed focus:outline-none focus:border-[#8c5e43]" placeholder="請輸入注意事項內容..."></textarea>
+          </div>
+
+          <div id="siteChildPanel-reminder" class="space-y-3 hidden">
+            <div class="p-3 rounded-2xl bg-[#f0fdf4] border border-emerald-200 text-[11px] text-emerald-900 leading-relaxed">
+              透過 <strong>LINE 官方帳號 Messaging API</strong> 自動推播給已綁定 LINE 的會員。請先在 Apps Script「指令碼屬性」設定 <code class="font-mono">LINE_MESSAGING_CHANNEL_ACCESS_TOKEN</code>，並執行一次 <code class="font-mono">installBookingReminderTrigger</code> 安裝定時觸發器。
+            </div>
+            <label class="flex items-center gap-2 text-sm font-extrabold text-[#33241d]">
+              <input type="checkbox" id="settingReminderEnabled" class="w-4 h-4 accent-[#8c5e43]" />
+              啟用自動預約提醒
+            </label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="p-3 rounded-2xl border border-[#eadbc9] bg-[#fcfaf8] space-y-2">
+                <label class="flex items-center gap-2 text-xs font-extrabold text-[#33241d]">
+                  <input type="checkbox" id="settingReminderDayBeforeEnabled" class="w-4 h-4 accent-[#8c5e43]" />
+                  前一天提醒
+                </label>
+                <div>
+                  <label class="block text-[11px] font-bold text-[#6a4f3f] mb-1">發送時刻</label>
+                  <input type="time" id="settingReminderDayBeforeTime" value="20:00" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white text-sm font-bold" />
+                </div>
+              </div>
+              <div class="p-3 rounded-2xl border border-[#eadbc9] bg-[#fcfaf8] space-y-2">
+                <label class="flex items-center gap-2 text-xs font-extrabold text-[#33241d]">
+                  <input type="checkbox" id="settingReminderSameDayEnabled" class="w-4 h-4 accent-[#8c5e43]" />
+                  當天早上提醒
+                </label>
+                <div>
+                  <label class="block text-[11px] font-bold text-[#6a4f3f] mb-1">發送時刻</label>
+                  <input type="time" id="settingReminderSameDayTime" value="09:00" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white text-sm font-bold" />
+                </div>
+              </div>
+            </div>
+            <div>
+              <label class="block text-sm font-extrabold text-[#33241d] mb-1">提醒訊息範本</label>
+              <p class="text-[11px] text-[#8b7365] mb-1">變數：{{name}} {{date}} {{start}} {{end}} {{service}}</p>
+              <textarea id="settingReminderTemplate" rows="10" class="w-full px-3.5 py-3 rounded-2xl border border-[#decbb9] text-sm bg-white leading-relaxed focus:outline-none focus:border-[#8c5e43]"></textarea>
+            </div>
           </div>
 
           <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
@@ -2656,15 +2705,36 @@
           if (label) label.textContent = cb.checked ? "目前：開啟" : "目前：關閉";
         });
       }
+      const rem = ss.reminder || {};
+      const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      setChk("settingReminderEnabled", rem.enabled);
+      setChk("settingReminderDayBeforeEnabled", rem.dayBeforeEnabled !== false ? rem.dayBeforeEnabled : true);
+      setChk("settingReminderSameDayEnabled", rem.sameDayEnabled !== false ? rem.sameDayEnabled : true);
+      // defaults when undefined
+      if (rem.dayBeforeEnabled === undefined) setChk("settingReminderDayBeforeEnabled", true);
+      if (rem.sameDayEnabled === undefined) setChk("settingReminderSameDayEnabled", true);
+      setVal("settingReminderDayBeforeTime", rem.dayBeforeTime || "20:00");
+      setVal("settingReminderSameDayTime", rem.sameDayTime || "09:00");
+      setVal("settingReminderTemplate", rem.template || DEFAULT_REMINDER_TEMPLATE);
     }
 
 
     function switchSiteSettingsChild(which) {
-      const line = which === "line";
-      document.getElementById("siteChildPanel-line").classList.toggle("hidden", !line);
-      document.getElementById("siteChildPanel-notice").classList.toggle("hidden", line);
-      document.getElementById("siteChildBtn-line").className = "px-3 py-2 rounded-xl text-xs font-extrabold " + (line ? "bg-[#8c5e43] text-white" : "bg-[#f3ece5] text-[#5c4638]");
-      document.getElementById("siteChildBtn-notice").className = "px-3 py-2 rounded-xl text-xs font-extrabold " + (!line ? "bg-[#8c5e43] text-white" : "bg-[#f3ece5] text-[#5c4638]");
+      const panels = {
+        line: document.getElementById("siteChildPanel-line"),
+        notice: document.getElementById("siteChildPanel-notice"),
+        reminder: document.getElementById("siteChildPanel-reminder")
+      };
+      const btns = {
+        line: document.getElementById("siteChildBtn-line"),
+        notice: document.getElementById("siteChildBtn-notice"),
+        reminder: document.getElementById("siteChildBtn-reminder")
+      };
+      Object.keys(panels).forEach(k => {
+        if (panels[k]) panels[k].classList.toggle("hidden", k !== which);
+        if (btns[k]) btns[k].className = "px-3 py-2 rounded-xl text-xs font-extrabold " + (k === which ? "bg-[#8c5e43] text-white" : "bg-[#f3ece5] text-[#5c4638]");
+      });
     }
 
     function renderConsultQuestionEditor() {
@@ -2732,12 +2802,21 @@
       const btn = document.getElementById("saveSiteSettingsBtn");
       const openEl = document.getElementById("settingOpenTime");
       const closeEl = document.getElementById("settingCloseTime");
+      const g = (id) => document.getElementById(id);
       const payload = {
         onlineBookingEnabled: !!(cb && cb.checked),
         noticeText: (ta && ta.value) || "",
         bookingLineTemplate: (tplEl && tplEl.value) || DEFAULT_BOOKING_LINE_TEMPLATE,
         openTime: (openEl && openEl.value) || "10:00",
-        closeTime: (closeEl && closeEl.value) || "21:00"
+        closeTime: (closeEl && closeEl.value) || "21:00",
+        reminder: {
+          enabled: !!(g("settingReminderEnabled") && g("settingReminderEnabled").checked),
+          dayBeforeEnabled: !!(g("settingReminderDayBeforeEnabled") && g("settingReminderDayBeforeEnabled").checked),
+          sameDayEnabled: !!(g("settingReminderSameDayEnabled") && g("settingReminderSameDayEnabled").checked),
+          dayBeforeTime: (g("settingReminderDayBeforeTime") && g("settingReminderDayBeforeTime").value) || "20:00",
+          sameDayTime: (g("settingReminderSameDayTime") && g("settingReminderSameDayTime").value) || "09:00",
+          template: (g("settingReminderTemplate") && g("settingReminderTemplate").value) || DEFAULT_REMINDER_TEMPLATE
+        }
       };
       try {
         setButtonBusy(btn, true, "儲存中...");
@@ -2787,26 +2866,76 @@
         .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));
     }
 
+    function shiftBoardDate(deltaDays) {
+      const base = state.selectedDate || formatTodayStr();
+      const d = new Date(base + "T12:00:00");
+      if (isNaN(d.getTime())) return;
+      d.setDate(d.getDate() + deltaDays);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      state.selectedDate = `${y}-${m}-${day}`;
+      state.calYear = y;
+      state.calMonth = d.getMonth();
+      renderHomeTab();
+    }
+
+    function jumpBoardDateToday() {
+      state.selectedDate = formatTodayStr();
+      const now = new Date();
+      state.calYear = now.getFullYear();
+      state.calMonth = now.getMonth();
+      renderHomeTab();
+    }
+
+    function renderBoardStats() {
+      const dateStr = state.selectedDate || formatTodayStr();
+      const label = document.getElementById("boardDateLabel");
+      if (label) {
+        const isToday = dateStr === formatTodayStr();
+        label.textContent = isToday ? `${dateStr}（今天）` : dateStr;
+      }
+      const dayList = (state.bookings || []).filter(b => String(b.date || "").trim() === dateStr);
+      const pending = getPendingBookingsList().length;
+      const notArrived = dayList.filter(b => String(b.status || "").trim() === "尚未到來").length;
+      const arrived = dayList.filter(b => String(b.status || "").trim() === "已報到").length;
+      const done = dayList.filter(b => String(b.status || "").trim() === "已完成").length;
+      const now = new Date();
+      const soon = dayList.filter(b => {
+        if (String(b.status || "").trim() !== "尚未到來") return false;
+        if (dateStr !== formatTodayStr()) return false;
+        const parts = String(b.startTime || "00:00").split(":");
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), parseInt(parts[0],10)||0, parseInt(parts[1],10)||0, 0);
+        const diff = start.getTime() - now.getTime();
+        return diff >= -30 * 60 * 1000 && diff <= 60 * 60 * 1000;
+      }).length;
+      const row = document.getElementById("boardStatsRow");
+      if (!row) return;
+      const chip = (labelText, count, filterKey, cls) => `
+        <button type="button" onclick="state.dayBookingsFilter='${filterKey}'; renderDayBookings();"
+          class="p-2.5 rounded-2xl border text-left ${cls}">
+          <div class="text-[10px] font-bold opacity-80">${labelText}</div>
+          <div class="text-lg font-extrabold tabular-nums mt-0.5">${count}</div>
+        </button>`;
+      row.innerHTML = [
+        chip("尚未報到", notArrived, "settle", "bg-[#fff7ed] border-[#fed7aa] text-[#9a3412]"),
+        chip("即將到（1h）", soon, "soon", "bg-emerald-50 border-emerald-200 text-emerald-900"),
+        chip("已報到", arrived, "arrived", "bg-sky-50 border-sky-200 text-sky-900"),
+        chip("已完成", done, "done", "bg-stone-50 border-stone-200 text-stone-700")
+      ].join("");
+      const pendingBadge = document.getElementById("pendingCountBadge");
+      if (pendingBadge) pendingBadge.textContent = String(pending);
+    }
+
     function renderHomeTab() {
       const birthdayCusts = getBirthdayCustomersThisMonth();
+      const birthdayBadge = document.getElementById("birthdayCountBadge");
+      if (birthdayBadge) birthdayBadge.textContent = String(birthdayCusts.length);
       const pendingBookings = getPendingBookingsList();
+      const pendingBadge = document.getElementById("pendingCountBadge");
+      if (pendingBadge) pendingBadge.textContent = String(pendingBookings.length);
 
-      document.getElementById("birthdayCountBadge").textContent = String(birthdayCusts.length);
-      document.getElementById("pendingCountBadge").textContent = String(pendingBookings.length);
-      const todayStrBadge = formatTodayStr();
-      const nowBadge = new Date();
-      const upcomingToday = (state.bookings || []).filter(b => {
-        const st = String(b.status || "").trim();
-        if (String(b.date || "").trim() !== todayStrBadge) return false;
-        if (st !== "尚未到來") return false;
-        const parts = String(b.startTime || "00:00").split(":");
-        const start = new Date(nowBadge.getFullYear(), nowBadge.getMonth(), nowBadge.getDate(), parseInt(parts[0],10)||0, parseInt(parts[1],10)||0, 0);
-        if (nowBadge.getTime() - start.getTime() > 30 * 60 * 1000) return false;
-        return true;
-      });
-      const upBadge = document.getElementById("upcomingCountBadge");
-      if (upBadge) upBadge.textContent = String(upcomingToday.length);
-
+      renderBoardStats();
       renderCalendarGrid();
       renderDayBookings();
     }
@@ -3225,13 +3354,14 @@
 
     function selectCalendarDate(dateStr) {
       state.selectedDate = dateStr;
+      renderBoardStats();
       renderCalendarGrid();
       renderDayBookings();
     }
 
     function renderDayBookings() {
       const dateStr = state.selectedDate;
-      document.getElementById("selectedDateTitle").textContent = `${dateStr} 排程與時段狀態`;
+      document.getElementById("selectedDateTitle").textContent = `${dateStr} 當日時序`;
 
       const dayBlocks = state.blockedSlots
         .filter(blk => blk.date === dateStr)
@@ -3270,13 +3400,25 @@
       );
       const settleCount = listAll.filter(b => b.status === "尚未到來" || b.status === "已報到").length;
       const filter = state.dayBookingsFilter || "all";
-      const list = filter === "settle"
-        ? listAll.filter(b => b.status === "尚未到來" || b.status === "已報到")
-        : listAll;
+      const nowF = new Date();
+      const isSoonBooking = (b) => {
+        if (String(b.status || "").trim() !== "尚未到來") return false;
+        if (dateStr !== formatTodayStr()) return false;
+        const parts = String(b.startTime || "00:00").split(":");
+        const start = new Date(nowF.getFullYear(), nowF.getMonth(), nowF.getDate(), parseInt(parts[0],10)||0, parseInt(parts[1],10)||0, 0);
+        const diff = start.getTime() - nowF.getTime();
+        return diff >= -30 * 60 * 1000 && diff <= 60 * 60 * 1000;
+      };
+      let list = listAll;
+      if (filter === "settle") list = listAll.filter(b => b.status === "尚未到來" || b.status === "已報到");
+      else if (filter === "soon") list = listAll.filter(isSoonBooking);
+      else if (filter === "arrived") list = listAll.filter(b => b.status === "已報到");
+      else if (filter === "done") list = listAll.filter(b => b.status === "已完成");
 
       const filterBar = document.getElementById("dayBookingsFilterBar");
       if (filterBar) {
         const isToday = dateStr === formatTodayStr();
+        const soonCount = listAll.filter(isSoonBooking).length;
         filterBar.innerHTML = `
           <button type="button" onclick="state.dayBookingsFilter='all'; renderDayBookings();"
             class="px-3 py-1.5 rounded-full text-[11px] font-extrabold ${filter === "all" ? "bg-[#8c5e43] text-white" : "bg-[#f3ece5] text-[#6a4f3f]"}">
@@ -3285,6 +3427,10 @@
           <button type="button" onclick="state.dayBookingsFilter='settle'; renderDayBookings();"
             class="px-3 py-1.5 rounded-full text-[11px] font-extrabold ${filter === "settle" ? "bg-emerald-700 text-white" : "bg-emerald-50 text-emerald-900 border border-emerald-200"}">
             待結算 ${settleCount}
+          </button>
+          <button type="button" onclick="state.dayBookingsFilter='soon'; renderDayBookings();"
+            class="px-3 py-1.5 rounded-full text-[11px] font-extrabold ${filter === "soon" ? "bg-amber-700 text-white" : "bg-amber-50 text-amber-900 border border-amber-200"}">
+            即將到 ${soonCount}
           </button>
           ${isToday ? `<span class="px-2 py-1 rounded-full bg-[#fff7ed] text-[#9a3412] text-[10px] font-extrabold border border-[#fed7aa]">今天</span>` : ""}
         `;
@@ -3314,7 +3460,9 @@
           b.status === "已報到" ? "bg-emerald-100 text-emerald-800" :
           b.status === "改期申請中" ? "bg-sky-100 text-sky-800 border border-sky-300" :
           b.status === "取消申請中" ? "bg-rose-100 text-rose-800 border border-rose-300" :
+          b.status === "尚未到來" ? "bg-amber-100 text-amber-900 border border-amber-200" :
           "bg-[#f1e7dd] text-[#6a4f3f]";
+        const statusLabel = b.status === "尚未到來" ? "尚未報到" : (b.status || "");
 
         const tagsHtml = cust ? renderCustomerTagsHtml(cust.tags, "sm") : "";
         const typeBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${colorStyle.pillClass}">${esc(colorStyle.typeLabel || "其他")}</span>`;
@@ -3328,7 +3476,7 @@
                 <span class="font-extrabold text-sm text-[#3a2a22] tabular-nums">${esc(b.startTime)} - ${esc(b.endTime)}</span>
                 <span class="font-bold text-sm text-[#8c5e43]">${esc(b.customerName)}</span>
                 ${typeBadge}
-                <span class="text-[11px] px-2 py-0.5 rounded-full font-bold ${statusColor}">${esc(b.status)}</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-full font-bold ${statusColor}">${esc(statusLabel)}</span>
               </div>
               <div class="text-xs font-extrabold text-[#8c5e43] tabular-nums">$${rev.toLocaleString()} <span class="font-semibold text-[#8b7365]">（${esc(b.payMethod || "-")}）</span></div>
             </div>
@@ -6681,6 +6829,38 @@
       return state.finListLimits[kind] || 40;
     }
 
+
+    function exportFinanceCsv() {
+      const isYear = state.financePeriodMode === "year";
+      const targetYm = document.getElementById("financeMonthPicker").value || formatTodayStr().slice(0, 7);
+      const targetYear = (document.getElementById("financeYearPicker").value || targetYm.slice(0, 4));
+      const periodPrefix = isYear ? targetYear : targetYm;
+      const rows = [["類型", "時間", "會員", "項目", "付款方式", "金額", "備註"]];
+      (state.bookings || []).filter(b => isStrictCompletedStatus(b.status) && String(b.date || "").startsWith(periodPrefix)).forEach(b => {
+        rows.push(["服務結算", `${b.date || ""} ${b.startTime || ""}`, b.customerName || "", b.service || "", b.payMethod || "", String(safeNumber(b.finalPrice, 0)), b.note || ""]);
+      });
+      (state.transactions || []).filter(t => String(t.time || "").startsWith(periodPrefix)).forEach(t => {
+        rows.push([t.type || "異動", t.time || "", t.customerName || "", "", "", String(safeNumber(t.cashPaid, 0) || safeNumber(t.pointsChange, 0)), t.note || ""]);
+      });
+      (state.expenses || []).filter(ex => String(ex.date || "").startsWith(periodPrefix)).forEach(ex => {
+        rows.push(["營運支出", ex.date || "", "", ex.category || "", "", String(-Math.abs(safeNumber(ex.amount, 0))), ex.note || ""]);
+      });
+      const escCsv = (v) => {
+        const s = String(v ?? "");
+        if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+        return s;
+      };
+      const csv = "\uFEFF" + rows.map(r => r.map(escCsv).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `馥語美學帳務_${periodPrefix}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast("已匯出 " + periodPrefix + " 帳務 CSV");
+    }
+
     function renderFinanceTab() {
       const isYear = state.financePeriodMode === "year";
       const targetYm = document.getElementById("financeMonthPicker").value || formatTodayStr().slice(0, 7);
@@ -6747,6 +6927,63 @@
       document.getElementById("finMonthNet").textContent = `${net >= 0 ? "$" : "-$"}${Math.abs(net).toLocaleString()}`;
       document.getElementById("finMonthNet").className = `text-lg font-extrabold mt-1 tabular-nums ${net >= 0 ? "text-emerald-700" : "text-[#b42318]"}`;
       document.getElementById("finTotalBalance").textContent = `$${totalAllBalance.toLocaleString()}`;
+
+      // 付款方式分項（純前端聚合，不額外讀取）
+      const payAgg = { "現金": 0, "轉帳": 0, "扣儲值金": 0, "三堂套票": 0, "其他": 0 };
+      completedInPeriod.forEach(b => {
+        const pm = String(b.payMethod || "現金");
+        let key = "其他";
+        if (pm.indexOf("三堂套票") !== -1 || pm.indexOf("套票") !== -1) key = "三堂套票";
+        else if (pm.indexOf("扣儲值金") !== -1) key = "扣儲值金";
+        else if (pm.indexOf("轉帳") !== -1) key = "轉帳";
+        else if (pm.indexOf("現金") !== -1) key = "現金";
+        const amt = key === "三堂套票" ? 0 : safeNumber(b.finalPrice, 0);
+        payAgg[key] = (payAgg[key] || 0) + (key === "扣儲值金" ? safeNumber(b.finalPrice, 0) : (key === "三堂套票" ? 1 : amt));
+      });
+      // 扣儲值：顯示金額；套票顯示堂數改在 label
+      let pkgSessions = 0;
+      completedInPeriod.forEach(b => {
+        const pm = String(b.payMethod || "");
+        if (pm.indexOf("三堂套票") !== -1 || pm.indexOf("套票") !== -1) pkgSessions += 1;
+      });
+      const payRow = document.getElementById("finPayBreakdownRow");
+      if (payRow) {
+        const cell = (title, val, sub) => `<div class="p-2.5 rounded-xl bg-white border border-[#efe2d5]"><div class="text-[10px] font-bold text-[#8b7365]">${title}</div><div class="text-sm font-extrabold text-[#33241d] mt-0.5 tabular-nums">${val}</div>${sub ? `<div class="text-[10px] text-[#8b7365] mt-0.5">${sub}</div>` : ""}</div>`;
+        payRow.innerHTML = [
+          cell("現金結算", "$" + (payAgg["現金"] || 0).toLocaleString(), "服務完成・現金"),
+          cell("轉帳結算", "$" + (payAgg["轉帳"] || 0).toLocaleString(), "服務完成・轉帳"),
+          cell("儲值扣款", "$" + (payAgg["扣儲值金"] || 0).toLocaleString(), "服務完成・扣餘額"),
+          cell("套票核銷", pkgSessions + " 堂", "不計入現金實收")
+        ].join("");
+      }
+
+      // 未結算警示（已報到 / 尚未到來且日期已過或今天）
+      const todayStrFin = formatTodayStr();
+      const unsettled = (state.bookings || []).filter(b => {
+        const st = String(b.status || "").trim();
+        const d = String(b.date || "");
+        if (st === "已報到") return true;
+        if (st === "尚未到來" && d && d <= todayStrFin) return true;
+        return false;
+      }).sort((a,b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));
+      const uBox = document.getElementById("finUnsettledBox");
+      if (uBox) {
+        if (!unsettled.length) {
+          uBox.classList.add("hidden");
+          uBox.innerHTML = "";
+        } else {
+          uBox.classList.remove("hidden");
+          uBox.innerHTML = `<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
+            <div class="text-xs font-extrabold text-amber-900">⚠️ 未結算預約 ${unsettled.length} 筆（已報到或到期尚未完成結算）</div>
+            <div class="space-y-1.5 max-h-40 overflow-y-auto">${unsettled.slice(0, 12).map(b => `
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-white/80 rounded-xl px-2.5 py-1.5 border border-amber-100">
+                <span class="font-bold text-[#33241d]">${esc(b.date)} ${esc(b.startTime)} · ${esc(b.customerName)} · ${esc(b.status === "尚未到來" ? "尚未報到" : b.status)}</span>
+                <button type="button" onclick="openSettleModal('${escJs(b.id)}')" class="px-2.5 py-1 rounded-lg bg-amber-700 text-white font-extrabold">去結算</button>
+              </div>`).join("")}
+            ${unsettled.length > 12 ? `<div class="text-[10px] text-amber-800">…還有 ${unsettled.length - 12} 筆</div>` : ""}
+          </div>`;
+        }
+      }
 
       if (isYear) {
         document.getElementById("finYearAnalysisTitle").textContent = `📊 ${targetYear} 年度總覽與月報`;
@@ -8033,7 +8270,7 @@
 ♡ 每月15日開放下個月預約
 
 付款方式：
-現金 / 轉帳 / LINE Pay / 無卡分期`;
+現金 / 轉帳 / 無卡分期`;
 
     const DEFAULT_BOOKING_LINE_TEMPLATE = `【馥語美學｜預約確認】
 
@@ -8047,6 +8284,18 @@
 若需改期或取消，請盡早與我們聯繫。
 期待與您見面，祝您有美好的一天 💛
 
+馥語美學`;
+
+    const DEFAULT_REMINDER_TEMPLATE = `【馥語美學｜預約提醒】
+親愛的 {{name}} 您好 ✨
+提醒您預約即將到來：
+
+📅 日期：{{date}}
+🕐 時間：{{start}}{{end}}
+💫 項目：{{service}}
+
+若需改期或取消，請提早與我們聯繫。
+期待與您見面 💛
 馥語美學`;
 
     function getActiveConsultQuestions() {
