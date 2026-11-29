@@ -2591,23 +2591,36 @@
       return true;
     }
 
-    /** 寫入後若快照看起來沒帶入完整資料，自動強制重載一次 */
+    /** 其他寫入操作仍使用完整快照；僅「儲存預約」改走單筆更新。 */
     async function ensureSnapshotFresh(snap, probe) {
       applyAdminSnapshot(snap);
       if (!probe) return;
       let ok = true;
-      if (probe.bookingId) {
-        ok = (state.bookings || []).some(b => String(b.id) === String(probe.bookingId));
+      if (probe.bookingId) ok = (state.bookings || []).some(b => String(b.id) === String(probe.bookingId));
+      if (ok && probe.customerId) ok = (state.customers || []).some(c => String(c.id) === String(probe.customerId));
+      if (ok && probe.expectBookingGone) ok = !(state.bookings || []).some(b => String(b.id) === String(probe.expectBookingGone));
+      if (!ok) await refreshAdminData(true, true);
+    }
+
+    /** 套用單筆預約儲存結果，避免為了確認一筆資料而下載整份後台快照。 */
+    function applyBookingSaveResult(result) {
+      if (!result || !result.ok || !result.booking || !result.booking.id) {
+        throw new Error((result && result.error) || "預約儲存結果不完整，請重新同步確認");
       }
-      if (ok && probe.customerId) {
-        ok = (state.customers || []).some(c => String(c.id) === String(probe.customerId));
-      }
-      if (ok && probe.expectBookingGone) {
-        ok = !(state.bookings || []).some(b => String(b.id) === String(probe.expectBookingGone));
-      }
-      if (!ok) {
-        await refreshAdminData(true, true);
-      }
+      mergeBookingsIntoState([result.booking]);
+      if (result.dataVersion) state.dataVersion = String(result.dataVersion);
+      const counts = result.visitCounts || {};
+      (state.customers || []).forEach(c => {
+        const countKey = String(c.id || ("name:" + String(c.name || "").trim()));
+        if (Object.prototype.hasOwnProperty.call(counts, countKey)) c.visitCount = Number(counts[countKey] || 0);
+      });
+      // 更新受影響的畫面，不寫入不完整的本地快照。
+      try { renderHomeTab(); } catch (_) {}
+      try { renderCustomersTab(); } catch (_) {}
+      try { if (typeof renderCalendarGrid === "function") renderCalendarGrid(); } catch (_) {}
+      try { if (typeof renderDayBookings === "function") renderDayBookings(); } catch (_) {}
+      updateLastSyncDisplay(formatNowTimeStr());
+      return true;
     }
 
     function switchAdminTab(tabName) {
@@ -4808,8 +4821,8 @@
       try {
         setButtonBusy(btn, true, "儲存中...");
         setLoading(true, "儲存預約中...");
-        const snap = await apiPost({ action: "saveBookingAdmin", password: state.adminPassword, payload });
-        await ensureSnapshotFresh(snap, { bookingId: payload.id });
+        const saveResult = await apiPost({ action: "saveBookingAdmin", password: state.adminPassword, payload });
+        applyBookingSaveResult(saveResult);
 
         const becameCompleted = newStatus === "已完成" && (!prevBooking || prevBooking.status !== "已完成");
         closeBookingModal();
