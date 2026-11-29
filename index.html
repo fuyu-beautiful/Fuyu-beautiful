@@ -796,7 +796,20 @@
             <span class="text-[#6a4f3f]"><span class="text-[#9b8577]">儲值餘額</span> <strong id="finTotalBalance" class="tabular-nums text-[#8c5e43]">$0</strong></span>
           </div>
 
-          <div id="finPayBreakdownRow" class="flex flex-wrap gap-1.5"></div>
+          <div class="rounded-xl border border-[#efe5da] bg-[#fcfaf8] overflow-hidden">
+            <button type="button" id="finPayToggleBtn" onclick="toggleFinancePayBreakdown()"
+              class="w-full flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-[#f7f1ea] transition">
+              <span class="text-[11px] font-extrabold text-[#5c4638]">付款拆分</span>
+              <span class="inline-flex items-center gap-1.5">
+                <span id="finPayToggleHint" class="text-[10px] font-bold text-[#9b8577]">預設收合</span>
+                <span id="finPayToggleLabel" class="text-[11px] font-extrabold text-[#8c5e43]">詳情 ▾</span>
+              </span>
+            </button>
+            <div id="finPayBreakdownPanel" class="hidden border-t border-[#efe5da] px-3 py-2.5">
+              <div id="finPayBreakdownRow" class="flex flex-wrap gap-1.5"></div>
+              <p class="text-[10px] text-[#9b8577] mt-2 leading-snug">現金／轉帳計入實收；儲值扣為餘額折抵；套票核銷不計現金。</p>
+            </div>
+          </div>
           <div id="finUnsettledBox" class="hidden"></div>
 
           <div id="financeYearAnalysisPanel" class="hidden pt-2 border-t border-[#f0e5da] space-y-2.5">
@@ -1972,6 +1985,7 @@
       coupons: [],
       couponRules: {},
       financeSubTab: "income",
+      financePayBreakdownOpen: false,
       financePeriodMode: "month",
       finListLimits: { income: 40, expense: 40, topup: 40, packages: 40 },
       _finPeriodKey: "",
@@ -6820,6 +6834,22 @@
       sel.innerHTML = sorted.map(y => `<option value="${y}" ${y === prevSelected ? "selected" : ""}>${y} 年</option>`).join("");
     }
 
+    
+    function toggleFinancePayBreakdown() {
+      state.financePayBreakdownOpen = !state.financePayBreakdownOpen;
+      syncFinancePayBreakdownUi();
+    }
+
+    function syncFinancePayBreakdownUi() {
+      const open = !!state.financePayBreakdownOpen;
+      const panel = document.getElementById("finPayBreakdownPanel");
+      const label = document.getElementById("finPayToggleLabel");
+      const hint = document.getElementById("finPayToggleHint");
+      if (panel) panel.classList.toggle("hidden", !open);
+      if (label) label.textContent = open ? "收合 ▴" : "詳情 ▾";
+      if (hint) hint.textContent = open ? "已展開" : "點此查看";
+    }
+
     function switchFinancePeriodMode(mode) {
       state.financePeriodMode = mode === "year" ? "year" : "month";
       const isYear = state.financePeriodMode === "year";
@@ -7084,14 +7114,20 @@
       });
       const payRow = document.getElementById("finPayBreakdownRow");
       if (payRow) {
-        const cell = (title, val, sub) => `<div class="p-2.5 rounded-xl bg-white border border-[#efe2d5]"><div class="text-[10px] font-bold text-[#8b7365]">${title}</div><div class="text-sm font-extrabold text-[#33241d] mt-0.5 tabular-nums">${val}</div>${sub ? `<div class="text-[10px] text-[#8b7365] mt-0.5">${sub}</div>` : ""}</div>`;
+        const pill = (title, val, tone) => `
+          <div class="min-w-[5.5rem] flex-1 px-2.5 py-2 rounded-xl bg-white border border-[#ebe0d4] ${tone || ""}">
+            <div class="text-[10px] font-bold text-[#9b8577]">${title}</div>
+            <div class="text-sm font-extrabold text-[#33241d] tabular-nums mt-0.5 leading-none">${val}</div>
+          </div>`;
         payRow.innerHTML = [
-          cell("現金結算", "$" + (payAgg["現金"] || 0).toLocaleString(), "服務完成・現金"),
-          cell("轉帳結算", "$" + (payAgg["轉帳"] || 0).toLocaleString(), "服務完成・轉帳"),
-          cell("儲值扣款", "$" + (payAgg["扣儲值金"] || 0).toLocaleString(), "服務完成・扣餘額"),
-          cell("套票核銷", pkgSessions + " 堂", "不計入現金實收")
+          pill("現金", "$" + (payAgg["現金"] || 0).toLocaleString(), ""),
+          pill("轉帳", "$" + (payAgg["轉帳"] || 0).toLocaleString(), ""),
+          pill("儲值扣", "$" + (payAgg["扣儲值金"] || 0).toLocaleString(), ""),
+          pill("套票核銷", pkgSessions + " 堂", "")
         ].join("");
       }
+      // 維持使用者展開狀態
+      syncFinancePayBreakdownUi();
 
       // 未結算警示（已報到 / 尚未到來且日期已過或今天）
       const todayStrFin = formatTodayStr();
