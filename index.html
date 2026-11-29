@@ -742,103 +742,83 @@
     </section>
 
     <!-- ---------- 分頁 4：帳務 ---------- -->
-    <section id="tab-finance" class="space-y-4 hidden">
-      <div class="glass-card rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-[#fffdfb] to-[#faf3ec] space-y-3.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base font-extrabold text-[#33241d]">💰 營運帳務中心</h2>
-            <p class="text-xs text-[#8b7365]">掌握每月與年度服務營收、來客數、營運支出與會員儲值流動</p>
-          </div>
-
-          <div class="flex flex-col gap-2 w-full sm:w-auto">
-            <div class="inline-flex rounded-xl bg-[#f2e8de] p-1 text-xs font-extrabold self-start">
-              <button type="button" id="finModeBtn-month" onclick="switchFinancePeriodMode('month')" class="px-3 py-1.5 rounded-lg bg-[#8c5e43] text-white transition">
-                📅 月統計
-              </button>
-              <button type="button" id="finModeBtn-year" onclick="switchFinancePeriodMode('year')" class="px-3 py-1.5 rounded-lg text-[#6a4f3f] transition">
-                📊 年分析
-              </button>
-            </div>
-            <div id="finMonthPickerWrap" class="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-[#decbb9] w-full">
-              <span class="text-xs font-bold text-[#6a4f3f] shrink-0">月份</span>
-              <input type="month" id="financeMonthPicker" onchange="renderFinanceTab()" class="text-xs font-extrabold text-[#33241d] bg-transparent focus:outline-none flex-1 min-w-0" />
-            </div>
-            <div id="finYearPickerWrap" class="hidden flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-[#decbb9] w-full">
-              <span class="text-xs font-bold text-[#6a4f3f] shrink-0">年度</span>
-              <select id="financeYearPicker" onchange="renderFinanceTab()" class="text-xs font-extrabold text-[#33241d] bg-transparent focus:outline-none flex-1"></select>
-            </div>
-          </div>
-        </div>
-
-        <!-- 主數字：實收／支出／結餘（計算口徑不變，僅調整層級） -->
-        <div class="grid grid-cols-3 gap-2 sm:gap-2.5">
-          <div class="p-3 sm:p-3.5 rounded-2xl bg-emerald-50 border border-emerald-100">
-            <div id="finRevLabel" class="text-[10px] sm:text-[11px] font-bold text-emerald-800">本期實收</div>
-            <div id="finMonthRevenue" class="text-base sm:text-lg font-extrabold text-emerald-700 mt-1 tabular-nums">$0</div>
-          </div>
-          <div class="p-3 sm:p-3.5 rounded-2xl bg-rose-50 border border-rose-100">
-            <div id="finExpLabel" class="text-[10px] sm:text-[11px] font-bold text-rose-800">本期支出</div>
-            <div id="finMonthExpense" class="text-base sm:text-lg font-extrabold text-[#b42318] mt-1 tabular-nums">-$0</div>
-          </div>
-          <div class="p-3 sm:p-3.5 rounded-2xl bg-white border border-[#efe2d5]">
-            <div id="finNetLabel" class="text-[10px] sm:text-[11px] font-bold text-[#8b7365]">本期結餘</div>
-            <div id="finMonthNet" class="text-base sm:text-lg font-extrabold text-[#3a2a22] mt-1 tabular-nums">$0</div>
-          </div>
-        </div>
-        <!-- 次要數字：仍更新同一批 element id，不影響原計算 -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <div class="p-2.5 rounded-xl bg-white border border-indigo-100">
-            <div id="finPackageLabel" class="text-[10px] font-bold text-indigo-700">套票收入</div>
-            <div id="finMonthPackagePrepay" class="text-sm font-extrabold text-indigo-800 mt-0.5 tabular-nums">$0</div>
-          </div>
-          <div class="p-2.5 rounded-xl bg-white border border-[#efe2d5]">
-            <div id="finVisitsLabel" class="text-[10px] font-bold text-[#8b7365]">來客數</div>
-            <div id="finPeriodVisits" class="text-sm font-extrabold text-sky-700 mt-0.5 tabular-nums">0 人次</div>
-            <div id="finAvgTicket" class="text-[10px] text-[#8b7365] mt-0.5 leading-snug">客單均價 $0</div>
-          </div>
-          <div class="p-2.5 rounded-xl bg-white border border-[#efe2d5] col-span-2 sm:col-span-1">
-            <div class="text-[10px] font-bold text-[#8b7365]">會員儲值總餘額</div>
-            <div id="finTotalBalance" class="text-sm font-extrabold text-[#8c5e43] mt-0.5 tabular-nums">$0</div>
-          </div>
-          <div class="p-2.5 rounded-xl bg-[#faf6f2] border border-[#eadbc9] col-span-2 sm:col-span-1 hidden sm:block">
-            <div class="text-[10px] font-bold text-[#8b7365]">說明</div>
-            <div class="text-[10px] text-[#6a4f3f] mt-0.5 leading-snug">實收＝服務結算＋儲值／套票現金入帳</div>
-          </div>
-        </div>
-
-        <div id="finPayBreakdownRow" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1"></div>
-        <div id="finUnsettledBox" class="hidden"></div>
-        <div class="flex flex-wrap gap-2">
-          <button type="button" onclick="exportFinanceCsv()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white border border-[#decbb9] text-[#5c4638] hover:bg-[#f5eee7]">⬇️ 匯出本期 CSV</button>
-        </div>
-
-        <div id="financeYearAnalysisPanel" class="hidden pt-2 border-t border-[#ead9c8] space-y-3">
+    <section id="tab-finance" class="space-y-3 hidden">
+      <div class="glass-card rounded-2xl overflow-hidden">
+        <div class="px-3.5 pt-3.5 pb-3 sm:px-4 space-y-3">
+          <!-- 標題列：精簡 -->
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 id="finYearAnalysisTitle" class="text-sm font-extrabold text-[#33241d]">📊 年度總覽與月報</h3>
-            <span class="text-[11px] text-[#8b7365]">點擊月份列可切換到該月明細</span>
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#eef7f1] to-[#e4f0e8] border border-emerald-100 flex items-center justify-center text-base shrink-0">💰</div>
+              <div class="min-w-0">
+                <div class="text-sm font-extrabold text-[#33241d] leading-tight">帳務</div>
+                <div class="text-[10px] text-[#9b8577] font-semibold">實收＝結算＋儲值／套票現金</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <div class="inline-flex items-center rounded-full bg-[#f6f0ea] border border-[#e8dccf] p-0.5">
+                <button type="button" id="finModeBtn-month" onclick="switchFinancePeriodMode('month')" class="h-8 px-3 rounded-full text-[11px] font-extrabold bg-[#8c5e43] text-white transition">月</button>
+                <button type="button" id="finModeBtn-year" onclick="switchFinancePeriodMode('year')" class="h-8 px-3 rounded-full text-[11px] font-extrabold text-[#6a4f3f] transition">年</button>
+              </div>
+              <div id="finMonthPickerWrap" class="h-8 flex items-center gap-1.5 bg-white px-2.5 rounded-full border border-[#e0d2c3]">
+                <input type="month" id="financeMonthPicker" onchange="renderFinanceTab()" class="text-[11px] font-extrabold text-[#33241d] bg-transparent focus:outline-none w-[7.5rem]" />
+              </div>
+              <div id="finYearPickerWrap" class="hidden h-8 flex items-center gap-1.5 bg-white px-2.5 rounded-full border border-[#e0d2c3]">
+                <select id="financeYearPicker" onchange="renderFinanceTab()" class="text-[11px] font-extrabold text-[#33241d] bg-transparent focus:outline-none"></select>
+              </div>
+              <button type="button" onclick="exportFinanceCsv()" class="h-8 px-3 rounded-full text-[11px] font-extrabold bg-white border border-[#e0d2c3] text-[#5c4638] hover:bg-[#f7f1ea]">匯出</button>
+            </div>
           </div>
-          <div id="finYearSummaryCards" class="space-y-2"></div>
-          <div id="finYearMonthlyBreakdown" class="overflow-x-auto rounded-2xl border border-[#e7d8c8] bg-white"></div>
+
+          <!-- 主 KPI：更緊 -->
+          <div class="grid grid-cols-3 gap-1.5">
+            <div class="px-2.5 py-2 rounded-xl bg-emerald-50 border border-emerald-100">
+              <div id="finRevLabel" class="text-[10px] font-bold text-emerald-800">實收</div>
+              <div id="finMonthRevenue" class="text-sm sm:text-base font-extrabold text-emerald-700 mt-0.5 tabular-nums leading-none">$0</div>
+            </div>
+            <div class="px-2.5 py-2 rounded-xl bg-rose-50 border border-rose-100">
+              <div id="finExpLabel" class="text-[10px] font-bold text-rose-800">支出</div>
+              <div id="finMonthExpense" class="text-sm sm:text-base font-extrabold text-[#b42318] mt-0.5 tabular-nums leading-none">-$0</div>
+            </div>
+            <div class="px-2.5 py-2 rounded-xl bg-[#faf7f4] border border-[#efe2d5]">
+              <div id="finNetLabel" class="text-[10px] font-bold text-[#8b7365]">結餘</div>
+              <div id="finMonthNet" class="text-sm sm:text-base font-extrabold text-[#3a2a22] mt-0.5 tabular-nums leading-none">$0</div>
+            </div>
+          </div>
+
+          <!-- 次要指標：單列橫向，少佔高 -->
+          <div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] px-0.5">
+            <span class="text-[#6a4f3f]"><span id="finVisitsLabel" class="text-[#9b8577]">來客</span> <strong id="finPeriodVisits" class="tabular-nums text-sky-800">0</strong></span>
+            <span class="text-[#c4b2a2]">·</span>
+            <span class="text-[#6a4f3f]"><span class="text-[#9b8577]">客單</span> <strong id="finAvgTicket" class="tabular-nums">$0</strong></span>
+            <span class="text-[#c4b2a2]">·</span>
+            <span class="text-[#6a4f3f]"><span id="finPackageLabel" class="text-[#9b8577]">套票收</span> <strong id="finMonthPackagePrepay" class="tabular-nums text-indigo-800">$0</strong></span>
+            <span class="text-[#c4b2a2]">·</span>
+            <span class="text-[#6a4f3f]"><span class="text-[#9b8577]">儲值餘額</span> <strong id="finTotalBalance" class="tabular-nums text-[#8c5e43]">$0</strong></span>
+          </div>
+
+          <div id="finPayBreakdownRow" class="flex flex-wrap gap-1.5"></div>
+          <div id="finUnsettledBox" class="hidden"></div>
+
+          <div id="financeYearAnalysisPanel" class="hidden pt-2 border-t border-[#f0e5da] space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-1">
+              <h3 id="finYearAnalysisTitle" class="text-xs font-extrabold text-[#33241d]">年度月報</h3>
+              <span class="text-[10px] text-[#9b8577]">點月份可切到該月</span>
+            </div>
+            <div id="finYearSummaryCards" class="space-y-2"></div>
+            <div id="finYearMonthlyBreakdown" class="overflow-x-auto rounded-xl border border-[#e7d8c8] bg-white"></div>
+          </div>
         </div>
       </div>
 
-      <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-4">
-        <div class="flex flex-col gap-2 pb-3 border-b border-[#f0e5da]">
-          <div class="flex gap-1.5 overflow-x-auto pb-0.5 -mx-1 px-1">
-            <button type="button" id="finSubBtn-income" onclick="switchFinanceSubTab('income')" class="px-3 py-2 rounded-xl text-xs font-extrabold subtab-active whitespace-nowrap shrink-0">
-              💵 收入
-            </button>
-            <button type="button" id="finSubBtn-expense" onclick="switchFinanceSubTab('expense')" class="px-3 py-2 rounded-xl text-xs font-extrabold subtab-inactive whitespace-nowrap shrink-0">
-              🧾 支出
-            </button>
-            <button type="button" id="finSubBtn-topup" onclick="switchFinanceSubTab('topup')" class="px-3 py-2 rounded-xl text-xs font-extrabold subtab-inactive whitespace-nowrap shrink-0">
-              💳 儲值
-            </button>
-            <button type="button" id="finSubBtn-packages" onclick="switchFinanceSubTab('packages')" class="px-3 py-2 rounded-xl text-xs font-extrabold subtab-inactive whitespace-nowrap shrink-0">
-              🎫 套票
-            </button>
+      <div class="glass-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+          <div class="flex gap-1 overflow-x-auto no-scrollbar">
+            <button type="button" id="finSubBtn-income" onclick="switchFinanceSubTab('income')" class="h-8 px-3 rounded-full text-[11px] font-extrabold subtab-active whitespace-nowrap shrink-0">收入</button>
+            <button type="button" id="finSubBtn-expense" onclick="switchFinanceSubTab('expense')" class="h-8 px-3 rounded-full text-[11px] font-extrabold subtab-inactive whitespace-nowrap shrink-0">支出</button>
+            <button type="button" id="finSubBtn-topup" onclick="switchFinanceSubTab('topup')" class="h-8 px-3 rounded-full text-[11px] font-extrabold subtab-inactive whitespace-nowrap shrink-0">儲值</button>
+            <button type="button" id="finSubBtn-packages" onclick="switchFinanceSubTab('packages')" class="h-8 px-3 rounded-full text-[11px] font-extrabold subtab-inactive whitespace-nowrap shrink-0">套票</button>
           </div>
-          <input type="text" id="financeSearchInput" oninput="renderFinanceTab()" placeholder="搜尋會員或項目..." class="px-3 py-2 rounded-xl border border-[#decbb9] text-xs bg-white w-full" />
+          <input type="text" id="financeSearchInput" oninput="renderFinanceTab()" placeholder="搜尋會員或項目…" class="h-8 px-3 rounded-full border border-[#e0d2c3] text-[11px] bg-white w-full sm:flex-1 focus:outline-none focus:border-[#8c5e43]" />
         </div>
 
         <div id="finSubPanel-income" class="space-y-2.5">
@@ -7129,14 +7109,18 @@
           uBox.innerHTML = "";
         } else {
           uBox.classList.remove("hidden");
-          uBox.innerHTML = `<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
-            <div class="text-xs font-extrabold text-amber-900">⚠️ 未結算預約 ${unsettled.length} 筆（已報到或到期尚未完成結算）</div>
-            <div class="space-y-1.5 max-h-40 overflow-y-auto">${unsettled.slice(0, 12).map(b => `
-              <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-white/80 rounded-xl px-2.5 py-1.5 border border-amber-100">
-                <span class="font-bold text-[#33241d]">${esc(b.date)} ${esc(b.startTime)} · ${esc(b.customerName)} · ${esc(b.status === "尚未到來" ? "尚未報到" : b.status)}</span>
-                <button type="button" onclick="openSettleModal('${escJs(b.id)}')" class="px-2.5 py-1 rounded-lg bg-amber-700 text-white font-extrabold">去結算</button>
+          uBox.innerHTML = `<div class="rounded-xl bg-amber-50 border border-amber-200 overflow-hidden">
+            <div class="px-3 py-2 flex items-center justify-between gap-2">
+              <span class="text-[11px] font-extrabold text-amber-900">未結算 ${unsettled.length} 筆</span>
+              <span class="text-[10px] text-amber-800/80">到期或已報到尚未完成</span>
+            </div>
+            <div class="max-h-36 overflow-y-auto divide-y divide-amber-100/80 border-t border-amber-100">${unsettled.slice(0, 10).map(b => `
+              <div class="flex items-center justify-between gap-2 px-3 py-1.5 text-[11px] bg-white/50">
+                <span class="font-bold text-[#33241d] truncate">${esc(b.date)} ${esc(b.startTime)} · ${esc(b.customerName)}</span>
+                <button type="button" onclick="openSettleModal('${escJs(b.id)}')" class="h-7 px-2.5 rounded-full bg-amber-700 text-white text-[10px] font-extrabold shrink-0">結算</button>
               </div>`).join("")}
-            ${unsettled.length > 12 ? `<div class="text-[10px] text-amber-800">…還有 ${unsettled.length - 12} 筆</div>` : ""}
+            ${unsettled.length > 10 ? `<div class="px-3 py-1.5 text-[10px] text-amber-800 bg-amber-50/80">…還有 ${unsettled.length - 10} 筆</div>` : ""}
+            </div>
           </div>`;
         }
       }
@@ -7147,24 +7131,22 @@
         const yearSummaryEl = document.getElementById("finYearSummaryCards");
         if (yearSummaryEl) {
           yearSummaryEl.innerHTML = `
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-100">
-                <div class="text-[11px] text-emerald-800 font-bold">年總收入</div>
-                <div class="text-base font-extrabold text-emerald-900 tabular-nums mt-0.5">$${totalPeriodIncome.toLocaleString()}</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px]">
+              <div class="px-2.5 py-2 rounded-xl bg-emerald-50 border border-emerald-100">
+                <div class="text-[10px] text-emerald-800 font-bold">年收入</div>
+                <div class="text-sm font-extrabold text-emerald-900 tabular-nums">$${totalPeriodIncome.toLocaleString()}</div>
               </div>
-              <div class="p-3 rounded-2xl bg-rose-50 border border-rose-100">
-                <div class="text-[11px] text-rose-800 font-bold">年總支出</div>
-                <div class="text-base font-extrabold text-rose-900 tabular-nums mt-0.5">-$${totalPeriodExp.toLocaleString()}</div>
+              <div class="px-2.5 py-2 rounded-xl bg-rose-50 border border-rose-100">
+                <div class="text-[10px] text-rose-800 font-bold">年支出</div>
+                <div class="text-sm font-extrabold text-rose-900 tabular-nums">-$${totalPeriodExp.toLocaleString()}</div>
               </div>
-              <div class="p-3 rounded-2xl bg-sky-50 border border-sky-100">
-                <div class="text-[11px] text-sky-800 font-bold">年來客數</div>
-                <div class="text-base font-extrabold text-sky-900 tabular-nums mt-0.5">${periodVisits} 人次</div>
-                <div class="text-[10px] text-[#8b7365]">不重複 ${uniqueCustCount} 客</div>
+              <div class="px-2.5 py-2 rounded-xl bg-sky-50 border border-sky-100">
+                <div class="text-[10px] text-sky-800 font-bold">年來客</div>
+                <div class="text-sm font-extrabold text-sky-900 tabular-nums">${periodVisits}（${uniqueCustCount}客）</div>
               </div>
-              <div class="p-3 rounded-2xl bg-[#f8f1ea] border border-[#ead9c8]">
-                <div class="text-[11px] text-[#6a4f3f] font-bold">年淨額</div>
-                <div class="text-base font-extrabold tabular-nums mt-0.5 ${net>=0?"text-emerald-800":"text-rose-800"}">${net>=0?"$":"-$"}${Math.abs(net).toLocaleString()}</div>
-                <div class="text-[10px] text-[#8b7365]">產值$${totalServiceValue.toLocaleString()} · 儲值入帳$${topupCashInPeriod.toLocaleString()} · 套票實收$${packageCashInPeriod.toLocaleString()}</div>
+              <div class="px-2.5 py-2 rounded-xl bg-[#f8f1ea] border border-[#ead9c8]">
+                <div class="text-[10px] text-[#6a4f3f] font-bold">年淨額</div>
+                <div class="text-sm font-extrabold tabular-nums ${net>=0?"text-emerald-800":"text-rose-800"}">${net>=0?"$":"-$"}${Math.abs(net).toLocaleString()}</div>
               </div>
             </div>`;
         }
