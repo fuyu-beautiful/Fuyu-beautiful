@@ -588,7 +588,7 @@
             <button onclick="openBookingModal(state.selectedDate)" class="px-4 py-2 rounded-xl text-xs font-bold btn-primary shadow">+ 新增預約</button>
           </div>
         </div>
-        <div id="boardStatsRow" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+        <div id="boardStatsRow" class="grid grid-cols-3 gap-1.5"></div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -1957,6 +1957,8 @@
       isAdmin: false,
       adminPassword: "",
       dataVersion: "",
+      snapshotMeta: null,
+      bookingRangeLoaded: {}, // key: from|to
       lastSyncAt: "",
       inFlightActions: {},
       webAppUrl: "",
@@ -2470,10 +2472,61 @@
       return Math.max(completedCount, storedCount);
     }
 
+    
+    function mergeBookingsIntoState(extraBookings) {
+      const map = {};
+      (state.bookings || []).forEach(b => { if (b && b.id) map[String(b.id)] = b; });
+      (extraBookings || []).forEach(b => { if (b && b.id) map[String(b.id)] = b; });
+      state.bookings = Object.keys(map).map(k => map[k]);
+    }
+
+    function isDateInSnapshotWindow(dateStr) {
+      const meta = state.snapshotMeta;
+      if (!meta || !meta.bookingFrom || !meta.bookingTo) return true; // 舊快取無 meta 時不擋
+      const d = String(dateStr || "").trim();
+      if (!d) return true;
+      return d >= meta.bookingFrom && d <= meta.bookingTo;
+    }
+
+    async function ensureBookingsForDate(dateStr, silent) {
+      const d = String(dateStr || "").trim();
+      if (!d || !state.adminPassword) return;
+      if (isDateInSnapshotWindow(d)) return;
+      // 載入該日所在月份整月
+      const ym = d.slice(0, 7);
+      const from = ym + "-01";
+      const lastDay = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
+      const to = ym + "-" + String(lastDay).padStart(2, "0");
+      const key = from + "|" + to;
+      if (state.bookingRangeLoaded && state.bookingRangeLoaded[key]) return;
+      try {
+        if (!silent) setLoading(true, "載入該月歷史預約...");
+        const res = await apiPost({
+          action: "loadAdminBookingsRangeAdmin",
+          password: state.adminPassword,
+          rangeFrom: from,
+          rangeTo: to
+        });
+        mergeBookingsIntoState(res.bookings || []);
+        if (!state.bookingRangeLoaded) state.bookingRangeLoaded = {};
+        state.bookingRangeLoaded[key] = true;
+        // 擴展本地 window 標記，減少重複請求
+        if (state.snapshotMeta) {
+          if (!state.snapshotMeta.bookingFrom || from < state.snapshotMeta.bookingFrom) state.snapshotMeta.bookingFrom = from;
+          if (!state.snapshotMeta.bookingTo || to > state.snapshotMeta.bookingTo) state.snapshotMeta.bookingTo = to;
+        }
+      } catch (err) {
+        if (!silent) showToast(err.message || "載入歷史預約失敗", true);
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    }
+
     function applyAdminSnapshot(snap, fromLocalCache = false) {
       if (!snap || typeof snap !== "object") return false;
       setTimeout(() => bindMoneyInputs(document), 0);
       if (snap.dataVersion) state.dataVersion = String(snap.dataVersion);
+      if (Object.prototype.hasOwnProperty.call(snap, "snapshotMeta")) state.snapshotMeta = snap.snapshotMeta || null;
       state.webAppUrl = snap.webAppUrl || state.webAppUrl || "";
       // 寫入成功後回傳的完整快照應含 bookings／customers；若缺核心欄位視為不完整
       if (Object.prototype.hasOwnProperty.call(snap, "catalog")) state.catalog = snap.catalog || [];
@@ -2483,7 +2536,11 @@
           lineDisplayName: sanitizeLineDisplayName(c.lineDisplayName)
         }));
       }
-      if (Object.prototype.hasOwnProperty.call(snap, "bookings")) state.bookings = snap.bookings || [];
+      if (Object.prototype.hasOwnProperty.call(snap, "bookings")) {
+        state.bookings = snap.bookings || [];
+        // 全量／首包替換時重設「已補載月份」標記
+        state.bookingRangeLoaded = {};
+      }
       if (Object.prototype.hasOwnProperty.call(snap, "transactions")) state.transactions = snap.transactions || [];
       if (Object.prototype.hasOwnProperty.call(snap, "expenses")) state.expenses = snap.expenses || [];
       if (Object.prototype.hasOwnProperty.call(snap, "packages")) state.packages = snap.packages || [];
@@ -2893,12 +2950,20 @@
       const label = document.getElementById("boardDateLabel");
       if (label) {
         const isToday = dateStr === formatTodayStr();
-        label.textContent = isToday ? `${dateStr}（今天）` : dateStr;
+        let t = isToday ? `${dateStr}（今天）` : dateStr;
+        const meta = state.snapshotMeta;
+        if (meta && meta.bookingFrom && meta.bookingTo && (dateStr < meta.bookingFrom || dateStr > meta.bookingTo)) {
+          t += " · 歷史補載";
+        }
+        label.textContent = t;
       }
       const dayList = (state.bookings || []).filter(b => String(b.date || "").trim() === dateStr);
       const pending = getPendingBookingsList().length;
-      const notArrived = dayList.filter(b => String(b.status || "").trim() === "尚未到來").length;
-      const arrived = dayList.filter(b => String(b.status || "").trim() === "已報到").length;
+      // 尚未報到＝待結算（尚未到來）；已報到在流程上等同結帳完成，不另列統計
+      const notArrived = dayList.filter(b => {
+        const st = String(b.status || "").trim();
+        return st === "尚未到來" || st === "已報到";
+      }).length;
       const done = dayList.filter(b => String(b.status || "").trim() === "已完成").length;
       const now = new Date();
       const soon = dayList.filter(b => {
@@ -2911,17 +2976,27 @@
       }).length;
       const row = document.getElementById("boardStatsRow");
       if (!row) return;
-      const chip = (labelText, count, filterKey, cls) => `
-        <button type="button" onclick="state.dayBookingsFilter='${filterKey}'; renderDayBookings();"
-          class="p-2.5 rounded-2xl border text-left ${cls}">
-          <div class="text-[10px] font-bold opacity-80">${labelText}</div>
-          <div class="text-lg font-extrabold tabular-nums mt-0.5">${count}</div>
+      const activeFilter = state.dayBookingsFilter || "all";
+      const chip = (labelText, count, filterKey, baseCls, activeCls) => {
+        const on = activeFilter === filterKey;
+        return `
+        <button type="button" onclick="state.dayBookingsFilter='${filterKey}'; renderBoardStats(); renderDayBookings();"
+          class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-left transition ${on ? activeCls : baseCls}">
+          <span class="text-[11px] font-extrabold leading-none">${labelText}</span>
+          <span class="min-w-[1.25rem] text-right text-sm font-extrabold tabular-nums leading-none">${count}</span>
         </button>`;
+      };
+      row.className = "grid grid-cols-3 gap-1.5";
       row.innerHTML = [
-        chip("尚未報到", notArrived, "settle", "bg-[#fff7ed] border-[#fed7aa] text-[#9a3412]"),
-        chip("即將到（1h）", soon, "soon", "bg-emerald-50 border-emerald-200 text-emerald-900"),
-        chip("已報到", arrived, "arrived", "bg-sky-50 border-sky-200 text-sky-900"),
-        chip("已完成", done, "done", "bg-stone-50 border-stone-200 text-stone-700")
+        chip("尚未報到", notArrived, "settle",
+          "bg-[#fffaf5] border-[#f0e0d0] text-[#8a5a3a] hover:bg-[#fff3e8]",
+          "bg-[#8c5e43] border-[#8c5e43] text-white shadow-sm"),
+        chip("即將到 · 1h", soon, "soon",
+          "bg-emerald-50/80 border-emerald-100 text-emerald-800 hover:bg-emerald-50",
+          "bg-emerald-700 border-emerald-700 text-white shadow-sm"),
+        chip("已完成", done, "done",
+          "bg-[#f7f5f2] border-[#ebe6e0] text-[#6b635b] hover:bg-[#f0eeeb]",
+          "bg-stone-600 border-stone-600 text-white shadow-sm")
       ].join("");
       const pendingBadge = document.getElementById("pendingCountBadge");
       if (pendingBadge) pendingBadge.textContent = String(pending);
@@ -3236,11 +3311,20 @@
         : `<span class="text-[11px] text-[#8b7365]">尚未選擇項目（從上方加入套票或服務）</span>`;
     }
 
-    function changeCalendarMonth(delta) {
+    async function changeCalendarMonth(delta) {
       const d = new Date(state.calYear, state.calMonth + delta, 1);
       state.calYear = d.getFullYear();
       state.calMonth = d.getMonth();
+      const y = state.calYear;
+      const m = String(state.calMonth + 1).padStart(2, "0");
+      const probe = `${y}-${m}-15`;
+      await ensureBookingsForDate(probe, true);
       renderCalendarGrid();
+      // 若目前選取日在此月，刷新當日列表
+      if (String(state.selectedDate || "").startsWith(`${y}-${m}`)) {
+        renderBoardStats();
+        renderDayBookings();
+      }
     }
 
     function renderCalendarGrid() {
@@ -3352,8 +3436,9 @@
       grid.innerHTML = cells.join("");
     }
 
-    function selectCalendarDate(dateStr) {
+    async function selectCalendarDate(dateStr) {
       state.selectedDate = dateStr;
+      await ensureBookingsForDate(dateStr, true);
       renderBoardStats();
       renderCalendarGrid();
       renderDayBookings();
@@ -3412,7 +3497,6 @@
       let list = listAll;
       if (filter === "settle") list = listAll.filter(b => b.status === "尚未到來" || b.status === "已報到");
       else if (filter === "soon") list = listAll.filter(isSoonBooking);
-      else if (filter === "arrived") list = listAll.filter(b => b.status === "已報到");
       else if (filter === "done") list = listAll.filter(b => b.status === "已完成");
 
       const filterBar = document.getElementById("dayBookingsFilterBar");
