@@ -3493,6 +3493,22 @@
         .filter(Boolean);
     }
 
+    // 套票有時只保存套票 ID，服務文字可能為空；時序與月曆使用此 fallback。
+    function getBookingServiceDisplayText(booking) {
+      const b = booking || {};
+      const raw = String(b.service || "").trim();
+      if (raw) return raw;
+      const pkgId = String(b.usedPackageId || "").trim();
+      if (pkgId) {
+        const pkg = (state.packages || []).find(x => String(x.id) === pkgId);
+        if (pkg) return `${String(pkg.name || "套票").trim()}（套票扣1堂）`;
+      }
+      if (String(b.payMethod || "").indexOf("套票") !== -1 || String(b.category || "").indexOf("套票") !== -1) {
+        return `${String(b.category || "套票").trim()}（套票扣1堂）`;
+      }
+      return raw;
+    }
+
     function isPackageServicePart(text) {
       const t = String(text || "");
       return /套票扣|扣\s*1\s*堂|（套票/.test(t) || /\(套票/.test(t);
@@ -3642,9 +3658,10 @@
           const nameText = esc(b.customerName || "");
           const doneDim = b.status === "已完成" ? "opacity-65" : "";
           const reqMark = (b.status === "改期申請中" || b.status === "取消申請中") ? "⚠️" : "";
-          const itemsHtml = renderServiceItemsHtml(b.service, "calendar");
+          const displayService = getBookingServiceDisplayText(b);
+          const itemsHtml = renderServiceItemsHtml(displayService, "calendar");
           return `
-            <div class="w-full px-1 py-0.5 rounded text-[10px] leading-tight ${st.pillClass} ${doneDim}" title="${timeText} ${nameText} (${esc(b.service || "")})">
+            <div class="w-full px-1 py-0.5 rounded text-[10px] leading-tight ${st.pillClass} ${doneDim}" title="${timeText} ${nameText} (${esc(displayService)})">
               <div class="flex items-center gap-1">
                 <span class="font-extrabold shrink-0 tabular-nums">${reqMark}${timeText}</span>
                 <span class="truncate font-semibold">${nameText}</span>
@@ -3818,6 +3835,7 @@
           "bg-[#f1e7dd] text-[#6a4f3f]";
         const tagsHtml = cust ? renderCustomerTagsHtml(cust.tags, "sm") : "";
         const typeBadge = `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${colorStyle.pillClass}">${esc(colorStyle.typeLabel || "其他")}</span>`;
+        const displayService = getBookingServiceDisplayText(b);
         const railCls = isCompleted
           ? "bg-[#d9d0c6]"
           : soon
@@ -3860,7 +3878,7 @@
                     ${tagsHtml || ""}${riskHtml || ""}
                   </div>` : ""}
                 <div class="rounded-xl bg-[#fcfaf8] border border-[#f0e7dd] px-2.5 py-1.5 text-[12px] text-[#4a382f] leading-snug">
-                  ${renderServiceItemsHtml(b.service, "day")}
+                  ${renderServiceItemsHtml(displayService, "day")}
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="text-[10px] text-[#9b8577] font-semibold truncate max-w-[55%]">
