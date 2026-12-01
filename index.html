@@ -192,6 +192,194 @@
     @media (min-width: 640px) {
       #customerDetailBody { padding: 0.9rem 1.15rem 1.75rem; }
     }
+
+    /* ==================== 2026.12 visual refresh ==================== */
+    :root {
+      --fuyu-ink: #33241d;
+      --fuyu-cocoa: #8c5e43;
+      --fuyu-cocoa-deep: #6f4934;
+      --fuyu-line: #eadfd4;
+      --fuyu-line-soft: #f2e8df;
+      --fuyu-cream: #faf7f4;
+      --fuyu-surface: #fffdfb;
+      --fuyu-muted: #8b7365;
+      --fuyu-shadow: 0 1px 2px rgba(84, 56, 40, .04), 0 12px 30px -18px rgba(84, 56, 40, .22);
+    }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      background:
+        radial-gradient(1100px 520px at 8% -8%, rgba(216, 190, 166, .22), transparent 62%),
+        radial-gradient(900px 480px at 100% 0%, rgba(240, 224, 208, .30), transparent 58%),
+        linear-gradient(180deg, #fbf8f5 0%, #faf7f4 42%, #f8f4ef 100%);
+      background-attachment: fixed;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      letter-spacing: .005em;
+      padding-bottom: max(3.5rem, env(safe-area-inset-bottom));
+    }
+    ::selection { background: rgba(140, 94, 67, .18); color: #2f211a; }
+    h1, h2, h3 { letter-spacing: -.015em; }
+    a { color: var(--fuyu-cocoa); }
+    *::-webkit-scrollbar { width: 8px; height: 8px; }
+    *::-webkit-scrollbar-track { background: transparent; }
+    *::-webkit-scrollbar-thumb { background: #ddc9b7; border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+    *::-webkit-scrollbar-thumb:hover { background: #c8ab92; border: 2px solid transparent; background-clip: content-box; }
+
+    header.sticky {
+      background: rgba(255, 253, 251, .92);
+      box-shadow: 0 1px 0 rgba(234, 223, 212, .9), 0 14px 30px -26px rgba(74, 48, 34, .45);
+    }
+    header.sticky h1 { letter-spacing: -.02em; }
+    header.sticky > div:first-child { padding-top: .7rem; padding-bottom: .65rem; }
+    header.sticky img { box-shadow: 0 6px 16px -10px rgba(74, 48, 34, .45); }
+
+    #adminMainNavWrap {
+      background: linear-gradient(180deg, rgba(255,253,251,.96), rgba(250,245,239,.96));
+      box-shadow: 0 10px 24px -22px rgba(74, 48, 34, .55);
+    }
+    #adminMainNav { gap: .35rem; scroll-snap-type: x proximity; }
+    #adminMainNav button {
+      border: 1px solid transparent;
+      scroll-snap-align: start;
+      letter-spacing: .01em;
+    }
+    #adminMainNav button:hover { filter: brightness(1.02); }
+    .tab-active {
+      background: linear-gradient(135deg, #9c6f54 0%, #7d543c 100%) !important;
+      color: #fff !important;
+      border-color: rgba(125, 84, 60, .45) !important;
+      box-shadow: 0 6px 16px -9px rgba(125, 84, 60, .65), inset 0 1px 0 rgba(255,255,255,.18);
+    }
+    .tab-inactive {
+      background: rgba(243, 236, 229, .72) !important;
+      color: #6b5344 !important;
+      border-color: rgba(234, 223, 212, .7) !important;
+    }
+    .tab-inactive:hover { background: #f7f1ea !important; }
+    .subtab-active {
+      background: linear-gradient(135deg, #3b2c24 0%, #2f2622 100%) !important;
+      color: #fff !important;
+      box-shadow: 0 6px 14px -10px rgba(47, 38, 34, .7);
+    }
+    .subtab-inactive {
+      background: rgba(244, 238, 232, .85) !important;
+      color: #5c493e !important;
+      border: 1px solid rgba(234, 223, 212, .65);
+    }
+    .subtab-inactive:hover { background: #f8f3ee !important; }
+
+    .glass-card {
+      border-radius: 20px;
+      border-color: rgba(234, 223, 212, .92);
+      box-shadow: var(--fuyu-shadow);
+      background: linear-gradient(180deg, #ffffff 0%, #fffdfb 100%);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #a27459 0%, #7d543c 58%, #6f4934 100%);
+      border: 1px solid rgba(111, 73, 52, .35);
+      box-shadow: 0 8px 18px -12px rgba(111, 73, 52, .85), inset 0 1px 0 rgba(255,255,255,.16);
+      transition: transform .14s ease, box-shadow .14s ease, filter .14s ease;
+    }
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.04);
+      transform: translateY(-1px);
+      box-shadow: 0 12px 22px -13px rgba(111, 73, 52, .9), inset 0 1px 0 rgba(255,255,255,.18);
+    }
+    .btn-primary:active:not(:disabled) { transform: translateY(0); }
+
+    button { -webkit-tap-highlight-color: transparent; }
+    button, a, summary { outline: none; }
+    button:focus-visible, a:focus-visible, summary:focus-visible,
+    input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 3px solid rgba(140, 94, 67, .28);
+      outline-offset: 2px;
+    }
+    input[type="checkbox"], input[type="radio"] { accent-color: #8c5e43; }
+    input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+    select, textarea {
+      transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+    }
+    input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):focus,
+    select:focus, textarea:focus {
+      border-color: rgba(140, 94, 67, .65) !important;
+      box-shadow: 0 0 0 3px rgba(140, 94, 67, .12);
+      outline: none;
+    }
+    ::placeholder { color: #b5a295; opacity: 1; }
+    input[type="date"], input[type="time"], input[type="month"] { color-scheme: light; }
+
+    .board-stat { position: relative; overflow: hidden; }
+    .board-stat::after {
+      content: "";
+      position: absolute; inset: auto -20% -70% auto;
+      width: 90px; height: 90px; border-radius: 999px;
+      background: currentColor; opacity: .05; pointer-events: none;
+      transition: transform .2s ease;
+    }
+    .board-stat:hover::after { transform: scale(1.15); }
+    .board-stat:hover { transform: translateY(-1px); }
+
+    .week-schedule-card { box-shadow: 0 1px 2px rgba(84,56,40,.03); }
+    .week-schedule-card:hover { transform: translateY(-1px); box-shadow: 0 10px 22px -18px rgba(84,56,40,.5); }
+
+    #calendarGrid button { transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease, background-color .12s ease; }
+    #calendarGrid button:hover { transform: translateY(-1px); box-shadow: 0 8px 16px -14px rgba(84,56,40,.55); }
+    #calendarGrid button:active { transform: translateY(0); }
+    .cal-mobile-summary { display: none; }
+    .cal-dot { width: 5px; height: 5px; border-radius: 999px; display: inline-block; flex: none; }
+
+    .modal-backdrop {
+      background: rgba(34, 24, 19, .46);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    .modal-backdrop:not(.hidden) > div { animation: fuyuModalIn .2s cubic-bezier(.2,.7,.3,1) both; }
+    @keyframes fuyuModalIn {
+      from { opacity: 0; transform: translateY(10px) scale(.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    #toastInner { animation: fuyuToastIn .18s ease-out both; box-shadow: 0 18px 40px -18px rgba(34,24,19,.55); }
+    @keyframes fuyuToastIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+    #customerDetailHeader {
+      background: linear-gradient(180deg, #ffffff 0%, #fffdfb 100%);
+      box-shadow: 0 8px 18px -18px rgba(74,48,34,.5);
+    }
+    #customerDetailContent { box-shadow: 0 30px 80px -30px rgba(34,24,19,.55); }
+    .danger-zone summary::-webkit-details-marker { display: none; }
+    .danger-zone[open] summary { background: rgba(255, 241, 242, .8); }
+    .danger-zone[open] summary span:last-child { font-size: 0; }
+    .danger-zone[open] summary span:last-child::after { content: "點擊收合"; font-size: 10px; }
+
+    table { border-collapse: separate; border-spacing: 0; }
+    thead th { background: #faf4ee; color: #6a4f3f; font-weight: 800; }
+    tbody tr:hover td { background: #fcf8f4; }
+
+    details > summary { user-select: none; }
+    .q-card { box-shadow: 0 1px 2px rgba(84,56,40,.03); }
+    .sig-canvas { border-radius: 14px; }
+
+    @media (max-width: 640px) {
+      header.sticky > div:first-child { padding-top: .55rem; padding-bottom: .55rem; }
+      #adminMainNav button { padding-left: .8rem; padding-right: .8rem; }
+      .glass-card { border-radius: 18px; }
+      .board-stat { min-height: 58px; }
+      #calendarGrid { gap: 2px; }
+      #calendarGrid > button { min-height: 54px; padding: 4px; border-radius: 9px; }
+      #calendarGrid > div { min-height: 54px; border-radius: 9px; }
+      #calendarGrid .cal-day-events { display: none; }
+      #calendarGrid .cal-mobile-summary { display: flex; }
+      #calendarGrid .cal-dot { width: 4px; height: 4px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
 </style>
 </head>
 <body class="min-h-screen pb-14">
@@ -555,15 +743,10 @@
 <button class="px-3 h-8 rounded-full text-[11px] font-extrabold text-white bg-[#8c5e43] hover:brightness-105 transition shadow-sm" onclick="jumpBoardDateToday()" title="回到今天" type="button">今天</button>
 <button class="w-8 h-8 rounded-full text-sm font-extrabold text-[#6a5344] hover:bg-white hover:text-[#33241d] transition flex items-center justify-center" onclick="shiftBoardDate(1)" title="後一天" type="button">›</button>
 </div>
-<button class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-[11px] font-extrabold bg-[#fff8eb] text-[#9a6700] border border-[#f5e0a8] hover:bg-[#fff1d6] transition" onclick="openReminderModal('pending')" type="button">
-<span>待審核</span>
-<span class="min-w-[1.15rem] h-5 px-1.5 rounded-full bg-[#d97706] text-white text-[10px] leading-5 text-center" id="pendingCountBadge">0</span>
-</button>
 <button class="h-8 px-3.5 rounded-full text-[11px] font-extrabold btn-primary shadow-sm" onclick="openBookingModal(state.selectedDate)" type="button">+ 預約</button>
 </div>
 </div>
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-1.5" id="todayOverviewRow"></div>
-<div class="grid grid-cols-3 gap-1.5" id="boardStatsRow"></div>
+<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5" id="boardStatsRow"></div>
 </div>
 </div>
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -603,7 +786,6 @@
 <button class="h-8 px-3 rounded-full text-[11px] font-extrabold text-[#6a4f3f]" id="scheduleViewWeekBtn" onclick="setScheduleView('week')" type="button">本週</button>
 </div>
 </div>
-<div class="flex flex-wrap gap-1.5" id="dayBookingsFilterBar"></div>
 <div class="space-y-2.5" id="dayBookingsList"></div>
 <div class="hidden space-y-2.5" id="weekBookingsList"></div>
 </div>
@@ -2847,28 +3029,39 @@
       box.innerHTML = rows.join("");
     }
 
-    function renderTodayOverview() {
-      const box = document.getElementById("todayOverviewRow");
-      if (!box) return;
-      const today = formatTodayStr();
-      const todayList = (state.bookings || []).filter(b => String(b.date || "") === today && !["取消", "已取消"].includes(String(b.status || "")));
-      const pending = getPendingBookingsList();
-      const next = todayList.filter(b => ["尚未到來", "已報到"].includes(String(b.status || ""))).sort((a,b) => String(a.startTime||"").localeCompare(String(b.startTime||"")))[0];
-      const doneRevenue = todayList.filter(b => b.status === "已完成").reduce((sum,b) => sum + safeNumber(b.finalPrice,0), 0);
-      const cards = [
-        ["今日預約", todayList.length, "筆", "bg-[#fffaf5] border-[#f0e0d0] text-[#8a5a3a]"],
-        ["待審核／異動", pending.length, "筆", pending.length ? "bg-amber-50 border-amber-200 text-amber-800" : "bg-[#fcfaf8] border-[#eee3d8] text-[#6d5648]"],
-        ["下一位客人", next ? `${next.startTime || "--:--"} ${next.customerName || "貴賓"}` : "目前沒有", "", "bg-emerald-50 border-emerald-100 text-emerald-800"],
-        ["今日已完成", `$${doneRevenue.toLocaleString()}`, "", "bg-[#f7f5f2] border-[#ebe6e0] text-[#5c4638]"]
-      ];
-      box.innerHTML = cards.map(([label,value,suffix,cls]) => `<div class="overview-card rounded-xl border px-2.5 py-2 ${cls}"><div class="text-[10px] font-bold opacity-75">${label}</div><div class="text-sm font-extrabold tabular-nums truncate mt-0.5">${esc(String(value))}<span class="text-[10px] ml-0.5">${suffix}</span></div></div>`).join("");
+    function getNextBookingForDate(dateStr) {
+      return (state.bookings || [])
+        .filter(b => String(b.date || "") === String(dateStr || "") && ["尚未到來", "已報到"].includes(String(b.status || "").trim()))
+        .sort((a, b) => String(a.startTime || "").localeCompare(String(b.startTime || "")))[0] || null;
+    }
+
+    function applyDayFilter(filterKey) {
+      state.dayBookingsFilter = filterKey;
+      renderBoardStats();
+      renderDayBookings();
+      if (window.innerWidth < 1024) {
+        const target = document.getElementById("selectedDateTitle");
+        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+
+    function focusNextCustomer() {
+      const dateStr = state.selectedDate || formatTodayStr();
+      const next = getNextBookingForDate(dateStr);
+      if (!next) return showToast("這天目前沒有待服務的預約");
+      state.dayBookingsFilter = "settle";
+      renderBoardStats();
+      renderDayBookings();
+      const target = document.getElementById("selectedDateTitle");
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+      showToast(`下一位：${next.startTime || "--:--"} ${next.customerName || "貴賓"}`);
     }
 
     function renderBoardStats() {
       const dateStr = state.selectedDate || formatTodayStr();
+      const isToday = dateStr === formatTodayStr();
       const label = document.getElementById("boardDateLabel");
       if (label) {
-        const isToday = dateStr === formatTodayStr();
         const wk = ["日", "一", "二", "三", "四", "五", "六"];
         let wd = "";
         try {
@@ -2878,7 +3071,6 @@
             wd = "週" + wk[dt.getDay()];
           }
         } catch (_) {}
-        // 例：11/29（週日）· 今天
         const md = (() => {
           const p = String(dateStr).split("-");
           if (p.length === 3) return `${Number(p[1])}/${Number(p[2])}`;
@@ -2887,66 +3079,94 @@
         let t = wd ? `${md}（${wd}）` : dateStr;
         if (isToday) t += " · 今天";
         const meta = state.snapshotMeta;
-        if (meta && meta.bookingFrom && meta.bookingTo && (dateStr < meta.bookingFrom || dateStr > meta.bookingTo)) {
-          t += " · 補載";
-        }
+        if (meta && meta.bookingFrom && meta.bookingTo && (dateStr < meta.bookingFrom || dateStr > meta.bookingTo)) t += " · 補載";
         label.textContent = t;
         label.title = dateStr;
       }
+
       const dayList = (state.bookings || []).filter(b => String(b.date || "").trim() === dateStr);
+      const activeDayList = dayList.filter(b => !["取消", "已取消"].includes(String(b.status || "").trim()));
       const pending = getPendingBookingsList().length;
-      // 尚未報到＝待結算（尚未到來）；已報到在流程上等同結帳完成，不另列統計
-      const notArrived = dayList.filter(b => {
-        const st = String(b.status || "").trim();
-        return st === "尚未到來" || st === "已報到";
-      }).length;
+      const notArrived = dayList.filter(b => ["尚未到來", "已報到"].includes(String(b.status || "").trim())).length;
       const done = dayList.filter(b => String(b.status || "").trim() === "已完成").length;
+      const next = getNextBookingForDate(dateStr);
       const now = new Date();
       const soon = dayList.filter(b => {
         if (String(b.status || "").trim() !== "尚未到來") return false;
-        if (dateStr !== formatTodayStr()) return false;
+        if (!isToday) return false;
         const parts = String(b.startTime || "00:00").split(":");
-        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), parseInt(parts[0],10)||0, parseInt(parts[1],10)||0, 0);
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), parseInt(parts[0], 10) || 0, parseInt(parts[1], 10) || 0, 0);
         const diff = start.getTime() - now.getTime();
         return diff >= -30 * 60 * 1000 && diff <= 60 * 60 * 1000;
       }).length;
+
       const row = document.getElementById("boardStatsRow");
       if (!row) return;
       const activeFilter = state.dayBookingsFilter || "all";
-      const chip = (labelText, count, filterKey, baseCls, activeCls) => {
-        const on = activeFilter === filterKey;
+      const tile = (opts) => {
+        const on = !!opts.filter && activeFilter === opts.filter;
+        const value = opts.value;
         return `
-        <button type="button" onclick="state.dayBookingsFilter='${filterKey}'; renderBoardStats(); renderDayBookings();"
-          class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-left transition ${on ? activeCls : baseCls}">
-          <span class="text-[11px] font-extrabold leading-none">${labelText}</span>
-          <span class="min-w-[1.25rem] text-right text-sm font-extrabold tabular-nums leading-none">${count}</span>
+        <button type="button" onclick="${opts.onclick}" title="${opts.title || opts.label}"
+          class="board-stat group relative flex flex-col items-start justify-between gap-1.5 min-h-[62px] px-3 py-2 rounded-xl border text-left transition
+          ${on ? "border-[#8c5e43] bg-[#8c5e43] text-white shadow-md ring-2 ring-[#8c5e43]/15" : opts.tone}">
+          <span class="flex items-center gap-1.5 text-[10px] font-extrabold ${on ? "text-white/85" : "opacity-80"}">
+            <span class="text-[12px] leading-none">${opts.icon}</span>${opts.label}
+          </span>
+          <span class="w-full flex items-end justify-between gap-1">
+            <span class="text-lg font-extrabold tabular-nums leading-none truncate">${value}</span>
+            ${opts.badge ? `<span class="min-w-[1.2rem] h-5 px-1.5 rounded-full ${on ? "bg-white/20 text-white" : "bg-[#d97706] text-white"} text-[10px] font-extrabold leading-5 text-center">${opts.badge}</span>` : ""}
+            ${opts.hint ? `<span class="text-[9px] font-bold ${on ? "text-white/75" : "opacity-60"} leading-none">${opts.hint}</span>` : ""}
+          </span>
         </button>`;
       };
-      row.className = "grid grid-cols-3 gap-1.5";
+
+      row.className = "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5";
       row.innerHTML = [
-        chip("尚未報到", notArrived, "settle",
-          "bg-[#fffaf5] border-[#f0e0d0] text-[#8a5a3a] hover:bg-[#fff3e8]",
-          "bg-[#8c5e43] border-[#8c5e43] text-white shadow-sm"),
-        chip("即將到 · 1h", soon, "soon",
-          "bg-emerald-50/80 border-emerald-100 text-emerald-800 hover:bg-emerald-50",
-          "bg-emerald-700 border-emerald-700 text-white shadow-sm"),
-        chip("已完成", done, "done",
-          "bg-[#f7f5f2] border-[#ebe6e0] text-[#6b635b] hover:bg-[#f0eeeb]",
-          "bg-stone-600 border-stone-600 text-white shadow-sm")
+        tile({
+          label: isToday ? "今日預約" : "當日預約", icon: "📅", value: activeDayList.length,
+          filter: "all", onclick: "applyDayFilter('all')",
+          tone: "border-[#f0e0d0] bg-[#fffaf5] text-[#8a5a3a] hover:bg-[#fff3e8]",
+          hint: "全部", title: "顯示這天的全部預約"
+        }),
+        tile({
+          label: "待結算", icon: "⏳", value: notArrived,
+          filter: "settle", onclick: "applyDayFilter('settle')",
+          tone: "border-amber-200 bg-amber-50/80 text-amber-900 hover:bg-amber-50",
+          hint: "尚未報到", title: "只看尚未報到／待結算"
+        }),
+        tile({
+          label: "即將到", icon: "🔔", value: soon,
+          filter: "soon", onclick: isToday ? "applyDayFilter('soon')" : "showToast('「即將到」只適用於今天')",
+          tone: isToday ? "border-emerald-100 bg-emerald-50/80 text-emerald-800 hover:bg-emerald-50" : "border-[#ebe6e0] bg-[#f7f5f2] text-[#9b9088]",
+          hint: isToday ? "1 小時內" : "今天限定", title: "今天 1 小時內即將開始的預約"
+        }),
+        tile({
+          label: "待審核／異動", icon: "🔎", value: pending,
+          onclick: "openReminderModal('pending')",
+          tone: pending ? "border-[#f5e0a8] bg-[#fff8eb] text-[#9a6700] hover:bg-[#fff1d6]" : "border-[#eee3d8] bg-[#fcfaf8] text-[#7c6557] hover:bg-[#f7f1ea]",
+          badge: pending ? String(pending) : "", hint: "點擊處理", title: "查看待審核、改期與取消申請"
+        }),
+        tile({
+          label: "已完成", icon: "✅", value: done,
+          filter: "done", onclick: "applyDayFilter('done')",
+          tone: "border-[#ebe6e0] bg-[#f7f5f2] text-[#5c4638] hover:bg-[#f0eeeb]",
+          hint: "已結算", title: "只看已完成的預約"
+        }),
+        tile({
+          label: "下一位客人", icon: "➡️",
+          value: next ? `${esc(next.startTime || "--:--")} ${esc(next.customerName || "貴賓")}` : "目前沒有",
+          onclick: "focusNextCustomer()",
+          tone: "border-sky-100 bg-sky-50/70 text-sky-900 hover:bg-sky-50",
+          hint: next ? "點擊查看" : "待服務", title: "跳到待服務名單"
+        })
       ].join("");
-      const pendingBadge = document.getElementById("pendingCountBadge");
-      if (pendingBadge) pendingBadge.textContent = String(pending);
     }
 
     function renderHomeTab() {
       const birthdayCusts = getBirthdayCustomersThisMonth();
       const birthdayBadge = document.getElementById("birthdayCountBadge");
       if (birthdayBadge) birthdayBadge.textContent = String(birthdayCusts.length);
-      const pendingBookings = getPendingBookingsList();
-      const pendingBadge = document.getElementById("pendingCountBadge");
-      if (pendingBadge) pendingBadge.textContent = String(pendingBookings.length);
-
-      renderTodayOverview();
       renderBoardStats();
       renderCalendarGrid();
       setScheduleView(state.scheduleView || "day");
@@ -3365,10 +3585,16 @@
                 : (dayBks.length > 0 ? `<span class="text-[10px] font-bold text-[#8b7365]">${dayBks.length}</span>` : "")
               }
             </div>
-            <div class="w-full space-y-1">
+            <div class="cal-day-events w-full space-y-1">
               ${blockBanner}
               ${itemsHtml}
               ${extraCount}
+            </div>
+            <div class="cal-mobile-summary mt-auto pt-1 w-full flex-wrap items-center gap-1">
+              ${fullBlockObj ? `<span class="cal-dot bg-red-500"></span><span class="text-[9px] font-extrabold text-red-700">休</span>` : ""}
+              ${!fullBlockObj && partialBlocks.length > 0 ? `<span class="cal-dot bg-red-400"></span>` : ""}
+              ${dayBks.slice(0, 4).map(b => `<span class="cal-dot ${getServiceColorStyle(b).railClass}"></span>`).join("")}
+              ${dayBks.length > 0 ? `<span class="text-[9px] font-extrabold text-[#8b7365] tabular-nums">${dayBks.length}</span>` : ""}
             </div>
           </button>
         `);
@@ -3450,26 +3676,6 @@
       else if (filter === "soon") list = listAll.filter(isSoonBooking);
       else if (filter === "done") list = listAll.filter(b => b.status === "已完成");
 
-      const filterBar = document.getElementById("dayBookingsFilterBar");
-      if (filterBar) {
-        const isToday = dateStr === formatTodayStr();
-        const soonCount = listAll.filter(isSoonBooking).length;
-        filterBar.innerHTML = `
-          <button type="button" onclick="state.dayBookingsFilter='all'; renderDayBookings();"
-            class="px-3 py-1.5 rounded-full text-[11px] font-extrabold ${filter === "all" ? "bg-[#8c5e43] text-white" : "bg-[#f3ece5] text-[#6a4f3f]"}">
-            全部 ${listAll.length}
-          </button>
-          <button type="button" onclick="state.dayBookingsFilter='settle'; renderDayBookings();"
-            class="px-3 py-1.5 rounded-full text-[11px] font-extrabold ${filter === "settle" ? "bg-emerald-700 text-white" : "bg-emerald-50 text-emerald-900 border border-emerald-200"}">
-            待結算 ${settleCount}
-          </button>
-          <button type="button" onclick="state.dayBookingsFilter='soon'; renderDayBookings();"
-            class="px-3 py-1.5 rounded-full text-[11px] font-extrabold ${filter === "soon" ? "bg-amber-700 text-white" : "bg-amber-50 text-amber-900 border border-amber-200"}">
-            即將到 ${soonCount}
-          </button>
-          ${isToday ? `<span class="px-2 py-1 rounded-full bg-[#fff7ed] text-[#9a3412] text-[10px] font-extrabold border border-[#fed7aa]">今天</span>` : ""}
-        `;
-      }
 
       const container = document.getElementById("dayBookingsList");
       if (listAll.length === 0) {
@@ -5827,7 +6033,6 @@
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button type="button" onclick="closeCustomerDetailModal(); openCustomerEditModal('${escJs(cust.id)}')" class="px-2.5 py-1.5 rounded-lg bg-[#f3ece5] text-[11px] font-bold text-[#5c4638]">編輯</button>
-              <button type="button" onclick="handleDeleteCustomer('${escJs(cust.id)}')" class="px-2.5 py-1.5 rounded-lg bg-[#fdf2f2] text-[11px] font-bold text-[#b42318] border border-[#f0caca]">刪除</button>
               <button type="button" onclick="closeCustomerDetailModal()" class="w-9 h-9 rounded-full bg-[#2f2622] text-white text-sm font-bold flex items-center justify-center shadow" title="關閉" aria-label="關閉">✕</button>
             </div>
           </div>
@@ -6101,7 +6306,20 @@
           </p>
         </div>
 
-          <div class="mt-5 pt-4 border-t border-[#f0e5da] flex flex-col sm:flex-row gap-2 sm:justify-end">
+          <details class="danger-zone mt-5 rounded-2xl border border-rose-200 bg-rose-50/50 overflow-hidden">
+            <summary class="cursor-pointer list-none px-3.5 py-3 flex items-center justify-between gap-2 text-xs font-extrabold text-rose-800 hover:bg-rose-50 transition">
+              <span>進階設定：刪除會員資料</span>
+              <span class="text-[10px] font-bold text-rose-600">點擊展開</span>
+            </summary>
+            <div class="px-3.5 pb-3.5 pt-3 space-y-2.5 text-[11px] text-rose-900/80 border-t border-rose-100">
+              <p class="leading-relaxed">刪除後無法復原。若仍有儲值餘額、剩餘套票、進行中預約或可用優惠券，系統會拒絕刪除；建議先辦理退儲值或轉移。</p>
+              <button type="button" onclick="handleDeleteCustomer('${escJs(cust.id)}')" class="w-full px-3 py-2.5 rounded-xl bg-white text-[#b42318] border border-rose-300 text-xs font-extrabold hover:bg-rose-100 transition">
+                刪除會員資料
+              </button>
+            </div>
+          </details>
+
+          <div class="mt-4 flex flex-col sm:flex-row gap-2 sm:justify-end">
             <button type="button" onclick="closeCustomerDetailModal()" class="w-full sm:w-auto px-5 py-3 rounded-2xl text-sm font-extrabold bg-[#2f2622] text-white shadow">
               關閉
             </button>
