@@ -256,6 +256,17 @@
     #tab-management #managementActionButtons { padding-left:.25rem; }
     #tab-management #managementActionButtons button { min-height:2.5rem; }
     @media (max-width:640px) { #tab-management .management-hero { padding:1rem; } #tab-management .management-nav-card { padding:.75rem; } #tab-management #managementActionButtons { width:100%; padding-left:0; border-top:1px solid #f0e5da; padding-top:.7rem; } #tab-management #managementActionButtons button { flex:1 1 auto; } }
+    #bookingModal > .booking-modal-shell { position:relative; padding:0; overflow:hidden; display:flex; flex-direction:column; }
+    #bookingModalHeader { position:sticky; top:0; z-index:4; flex-shrink:0; background:rgba(255,255,255,.96); backdrop-filter:blur(10px); border-bottom:1px solid #f0e5da; padding:1rem 1.25rem .85rem; }
+    #bookingModalForm { overflow-y:auto; padding:1rem 1.25rem 1.25rem; }
+    #bookingModalFooter { position:sticky; bottom:0; z-index:4; flex-shrink:0; background:rgba(255,255,255,.96); backdrop-filter:blur(10px); padding:.75rem 1.25rem; border-top:1px solid #f0e5da; }
+    .booking-customer-card { background:linear-gradient(135deg,#fffaf7 0%,#f7eee9 100%); border:1px solid #ead5cc; }
+    .booking-price-summary { background:linear-gradient(135deg,#fff8f5 0%,#f4e5df 100%); border:1px solid #e8cfc5; }
+    .booking-price-summary #bk_finalPrice { background:transparent; border:0; padding:0; height:2.25rem; font-size:1.7rem; line-height:1; box-shadow:none; }
+    #bk_blockedConflictAlert { border-left:4px solid #dc2626; box-shadow:0 4px 14px rgba(185,28,28,.08); }
+    #boardNextBooking { display:none; }
+    #boardNextBooking.is-visible { display:inline-flex; align-items:center; max-width:min(100%,18rem); padding:.34rem .7rem; border:1px solid #e8cfc5; border-radius:999px; background:#fff5f1; color:#956767; font-size:clamp(.66rem,1.5vw,.76rem); font-weight:800; box-shadow:0 3px 10px rgba(149,103,103,.08); cursor:pointer; }
+    @media (max-width:640px) { #bookingModal { padding:.5rem; align-items:flex-end; } #bookingModal > .booking-modal-shell { width:100%; max-height:96vh; border-radius:1.35rem; } #bookingModalHeader { padding:.85rem 1rem .7rem; } #bookingModalForm { padding:.85rem 1rem 1rem; } #bookingModalFooter { padding:.7rem 1rem; } #bookingModalFooter #bk_submitBtn { min-width:8rem; } }
   </style>
 </head>
 <body class="min-h-screen pb-14">
@@ -651,7 +662,7 @@
                 <div class="text-[11px] font-bold text-[#9b8577] tracking-wide">當日看板</div>
                 <div class="board-date-line">
                   <div id="boardDateLabel" class="text-sm sm:text-base font-extrabold text-[#33241d] tabular-nums leading-tight truncate">—</div>
-                  <span id="boardQuickSummary">今日預約 0 位・待確認 0 位・待結算 0 位</span>
+                  <span id="boardNextBooking" aria-live="polite"></span>
                 </div>
               </div>
             </div>
@@ -1394,18 +1405,22 @@
 
   <!-- ==================== 彈窗 2：新增／編輯預約 ==================== -->
   <div id="bookingModal" class="fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4 overflow-y-auto hidden">
-    <div class="bg-white rounded-3xl max-w-lg w-full p-5 shadow-xl my-8 max-h-[92vh] overflow-y-auto">
-      <div class="flex items-center justify-between mb-3">
-        <h3 id="bookingModalTitle" class="text-base font-extrabold text-[#33241d]">新增預約</h3>
-        <button onclick="closeBookingModal()" class="text-sm text-[#8b7365] font-bold">✕</button>
+    <div class="booking-modal-shell bg-white rounded-3xl max-w-lg w-full shadow-xl my-8 max-h-[92vh]">
+      <div id="bookingModalHeader" class="flex items-center justify-between">
+        <div>
+          <div class="text-[10px] font-extrabold tracking-[.16em] text-[#956767]">BOOKING DETAILS</div>
+          <h3 id="bookingModalTitle" class="text-base font-extrabold text-[#33241d]">新增預約</h3>
+          <p id="bookingModalSubtitle" class="mt-0.5 text-[11px] text-[#8d7971]">建立一筆新的會員預約</p>
+        </div>
+        <button type="button" onclick="closeBookingModal()" aria-label="關閉預約視窗" class="w-9 h-9 rounded-full bg-[#f6efeb] text-[#8b7365] font-bold hover:bg-[#eadfd7]">✕</button>
       </div>
 
-      <form onsubmit="handleSaveBooking(event)" class="space-y-3.5 text-xs">
+      <form id="bookingModalForm" onsubmit="handleSaveBooking(event)" class="space-y-3.5 text-xs">
         <input type="hidden" id="bk_id" />
         <input type="hidden" id="bk_packageId" />
 
         <div class="fuyu-section-heading" data-step="01">會員與預約時間</div>
-        <div class="p-3 rounded-2xl bg-[#faf6f2] border border-[#eadbc9] space-y-2">
+        <div class="booking-customer-card p-3 rounded-2xl space-y-2">
           <div class="flex items-center justify-between">
             <label class="font-extrabold text-[#4a382f]">🔍 搜尋並選擇會員</label>
             <span class="text-[11px] text-[#8b7365]">輸入姓名 / LINE 名稱 / 電話即時篩選</span>
@@ -1418,6 +1433,7 @@
           </div>
           <div>
             <input type="text" id="bk_customerName" required readonly placeholder="選擇會員後自動帶入姓名" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-[#f7f4f0] font-bold text-[#33241d]" />
+            <div id="bk_customerSummary" class="hidden mt-2"></div>
           </div>
           <div id="bk_customerRiskBadges" class="hidden pt-1"></div>
           <div id="bk_customerTagsHint" class="hidden mt-1"></div>
@@ -1426,7 +1442,7 @@
 
         <div id="bk_blockedConflictAlert" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-300 text-xs font-bold text-red-800 space-y-1"></div>
 
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <div>
             <label class="block font-bold text-[#4a382f] mb-1">預約日期 *</label>
             <input type="date" id="bk_date" required onchange="recalcAdminBookingFromSelectedItems(false); checkBookingBlockedConflict()" class="w-full px-2.5 py-2 rounded-xl border border-[#decbb9] bg-white" />
@@ -1448,11 +1464,11 @@
             <span id="bk_selectedCountBadge" class="px-2 py-0.5 rounded-full bg-[#f4e8de] text-[#8c5e43] text-[11px] font-bold">已選 0 項</span>
           </div>
 
-          <div id="bk_categoryPills" class="flex flex-wrap gap-1.5"></div>
-          <div id="bk_activeCategoryItems" class="rounded-xl bg-white border border-[#efe5da] divide-y divide-[#f3eae1] max-h-40 overflow-y-auto"></div>
-
-          <div class="pt-2 border-t border-[#eadfd4]">
-            <div class="text-[11px] font-bold text-[#6a4f3f] mb-1.5">已選預約項目（可點 ✕ 移除）</div>
+          <div class="pt-1 pb-2">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <div class="text-[11px] font-extrabold text-[#6a4f3f]">已選預約項目</div>
+              <span class="text-[10px] text-[#8d7971]">可點 ✕ 移除</span>
+            </div>
             <div id="bk_selectedItemsList" class="space-y-1"></div>
             <div class="mt-2.5">
               <label class="block font-bold text-[#4a382f] mb-1">預約項目紀錄 *</label>
@@ -1461,14 +1477,21 @@
               <p class="text-[10px] text-[#8b7365] mt-1">已選項目與紀錄文字整合於同一區，避免重複顯示。</p>
             </div>
           </div>
+          <div id="bk_categoryPills" class="flex flex-wrap gap-1.5">
+          <div id="bk_activeCategoryItems" class="rounded-xl bg-white border border-[#efe5da] divide-y divide-[#f3eae1] max-h-40 overflow-y-auto"></div>
+
+
         </div>
 
-        <div class="space-y-2">
-          <div>
-            <label id="bk_priceLabel" class="block font-bold text-[#4a382f] mb-1">預估金額 ($)</label>
-            <input type="number" id="bk_finalPrice" value="0" min="0" readonly aria-readonly="true" class="w-full max-w-[160px] px-3 py-2 rounded-xl border border-[#decbb9] bg-[#f3f0ec] font-extrabold text-[#8c5e43] cursor-not-allowed" />
-            <p id="bk_priceHint" class="text-[10px] text-[#8b7365] mt-1">金額依所選項目自動計算並鎖定；如需調整，請於結帳頁面修改實收金額。</p>
+        <div class="booking-price-summary rounded-2xl p-3.5">
+          <div class="flex items-end justify-between gap-3">
+            <div>
+              <div class="text-[10px] font-extrabold tracking-wide text-[#956767]">預約金額摘要</div>
+              <label id="bk_priceLabel" class="block mt-1 text-xs font-bold text-[#6a4f3f]">預估金額</label>
+            </div>
+            <input type="number" id="bk_finalPrice" value="0" min="0" readonly aria-readonly="true" class="w-36 text-right font-extrabold text-[#8c5e43] cursor-not-allowed" />
           </div>
+          <p id="bk_priceHint" class="text-[10px] text-[#8b7365] mt-1.5">金額依所選項目自動計算並鎖定；如需調整，請於結帳頁面修改實收金額。</p>
         </div>
 
         <input type="hidden" id="bk_duration" value="60" />
@@ -1477,7 +1500,7 @@
           狀態將固定為「尚未到來」。完成服務後請到排程點「✨ 完成結算」收款／扣堂。
         </div>
 
-        <div class="fuyu-section-heading mt-1" data-step="03">付款方式與預約狀態</div>
+        <div id="bk_checkoutTitle" class="fuyu-section-heading mt-1 hidden" data-step="03">付款方式與預約狀態</div>
         <div id="bk_checkoutFields" class="space-y-3.5">
           <div class="grid grid-cols-3 gap-2">
             <div>
@@ -1521,7 +1544,7 @@
           <input type="text" id="bk_note" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white" placeholder="備註說明（選填）" />
         </div>
 
-        <div class="flex items-center justify-between pt-2 border-t border-[#f1e7dc]">
+        <div id="bookingModalFooter" class="flex items-center justify-between">
           <button type="button" id="bk_deleteBtn" onclick="handleDeleteCurrentBooking()" class="px-3 py-2 rounded-xl bg-[#fdf2f2] text-[#b42318] font-bold hidden">
             刪除預約
           </button>
@@ -2983,7 +3006,7 @@
       }));
       const btn = document.getElementById("saveConsultQuestionsBtn");
       try {
-        setButtonBusy(btn, true, "儲存中...");
+        setButtonBusy(btn, true, bookingId ? "儲存修改中..." : "建立預約中...");
         setLoading(true, "儲存諮詢表設定中...");
         const res = await apiPost({ action: "saveConsultationQuestionsAdmin", password: state.adminPassword, payload: { questions } });
         state.consultQuestions = res.questions || questions;
@@ -3137,8 +3160,23 @@
         const diff = start.getTime() - now.getTime();
         return diff >= -30 * 60 * 1000 && diff <= 60 * 60 * 1000;
       }).length;
-      const quickSummary = document.getElementById("boardQuickSummary");
-      if (quickSummary) quickSummary.textContent = `今日預約 ${dayList.length} 位・待確認 ${dayPending} 位・待結算 ${notArrived} 位`;
+      const nextBooking = document.getElementById("boardNextBooking");
+      if (nextBooking) {
+        const isTodayBoard = dateStr === formatTodayStr();
+        const next = isTodayBoard ? dayList
+          .filter(b => String(b.status || "").trim() === "尚未到來")
+          .sort((a, b) => String(a.startTime || "").localeCompare(String(b.startTime || "")))[0] : null;
+        if (next) {
+          nextBooking.classList.add("is-visible");
+          nextBooking.innerHTML = `<span class="mr-1">🔔</span><strong>下一位預約</strong><span class="ml-1 tabular-nums">${esc(next.startTime || "--:--")}</span><span class="ml-1 truncate max-w-[8rem]">${esc(next.customerName || "會員")}</span>`;
+          nextBooking.title = "點擊查看當日預約";
+          nextBooking.onclick = () => { state.dayBookingsFilter = "settle"; renderBoardStats(); renderDayBookings(); document.getElementById("dayBookingsSection")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+        } else {
+          nextBooking.classList.remove("is-visible");
+          nextBooking.innerHTML = "";
+          nextBooking.onclick = null;
+        }
+      }
       const row = document.getElementById("boardStatsRow");
       if (!row) return;
       const activeFilter = state.dayBookingsFilter || "all";
@@ -4078,11 +4116,13 @@
       const priceLabel = document.getElementById("bk_priceLabel");
       const priceHint = document.getElementById("bk_priceHint");
       const submitBtn = document.getElementById("bk_submitBtn");
+      const subtitle = document.getElementById("bookingModalSubtitle");
       if (checkout) checkout.classList.add("hidden");
       if (createHint) createHint.classList.toggle("hidden", !isCreate);
       if (priceLabel) priceLabel.textContent = "預估金額 ($)";
       if (priceHint) priceHint.classList.remove("hidden");
-      if (submitBtn) submitBtn.textContent = isCreate ? "確認預約" : "儲存修改";
+      if (submitBtn) submitBtn.textContent = isCreate ? "確認建立預約" : "儲存預約修改";
+      if (subtitle) subtitle.textContent = isCreate ? "建立一筆新的會員預約" : "調整會員的預約日期、時間與服務內容";
       const completedOpt = document.getElementById("bk_statusCompletedOpt");
       const settleHint = document.getElementById("bk_statusSettleHint");
       const st = document.getElementById("bk_status");
@@ -4128,6 +4168,7 @@
 
       populateBookingModalSelects(cust ? cust.id : "", "", false);
       renderBookingModalRiskBadges(cust ? cust.id : "");
+      renderBookingCustomerSummary(cust ? cust.id : "");
       renderAdminBookingCategoryPicker();
       recalcAdminBookingFromSelectedItems(false);
       setBookingModalMode("create");
@@ -4231,6 +4272,7 @@
 
       populateBookingModalSelects(b.customerId, b.usedCouponId, true);
       renderBookingModalRiskBadges(b.customerId);
+      renderBookingCustomerSummary(b.customerId);
       // 標籤提示
       const cust = state.customers.find(c => String(c.id) === String(b.customerId));
       const tagBox = document.getElementById("bk_customerTagsHint");
@@ -4416,6 +4458,21 @@
       renderBookingCouponPicker(document.getElementById("bk_customerId").value);
     }
 
+    function renderBookingCustomerSummary(customerId) {
+      const box = document.getElementById("bk_customerSummary");
+      if (!box) return;
+      const cust = (state.customers || []).find(c => String(c.id) === String(customerId));
+      if (!cust) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+      const visits = typeof getCustomerEffectiveVisitCount === "function" ? getCustomerEffectiveVisitCount(cust) : 0;
+      const packages = (state.packages || []).filter(p => String(p.customerId) === String(customerId) && safeNumber(p.remainingSessions, 0) > 0);
+      const coupons = (state.coupons || []).filter(c => String(c.customerId) === String(customerId) && String(c.status || "可使用") === "可使用");
+      box.classList.remove("hidden");
+      box.innerHTML = `<div class="grid grid-cols-3 gap-1.5 text-[10px]">
+        <div class="rounded-xl bg-white/75 border border-[#ecdcd4] px-2 py-1.5"><div class="text-[#8d7971]">儲值餘額</div><strong class="text-[#956767]">$${safeNumber(cust.balance,0).toLocaleString()}</strong></div>
+        <div class="rounded-xl bg-white/75 border border-[#ecdcd4] px-2 py-1.5"><div class="text-[#8d7971]">累計來店</div><strong class="text-[#594747]">${visits} 次</strong></div>
+        <div class="rounded-xl bg-white/75 border border-[#ecdcd4] px-2 py-1.5"><div class="text-[#8d7971]">可用資源</div><strong class="text-[#594747]">${packages.length} 套票 · ${coupons.length}券</strong></div>
+      </div>`;
+    }
     function onBookingCustomerChange() {
       const cid = document.getElementById("bk_customerId").value;
       const cust = state.customers.find(c => String(c.id) === String(cid));
@@ -4423,6 +4480,7 @@
         document.getElementById("bk_customerName").value = cust.name;
       }
       renderBookingModalRiskBadges(cid);
+      renderBookingCustomerSummary(cid);
       const tagBox = document.getElementById("bk_customerTagsHint");
       if (tagBox) {
         const tagsHtml = cust ? renderCustomerTagsHtml(cust.tags) : "";
