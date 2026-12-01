@@ -282,6 +282,8 @@
     #bk_completedCorrection { border-left:4px solid #d97706; }
     #boardNextBooking { display:none; }
     #boardNextBooking.is-visible { display:inline-flex; align-items:center; max-width:min(100%,18rem); padding:.34rem .7rem; border:1px solid #e8cfc5; border-radius:999px; background:#fff5f1; color:#956767; font-size:clamp(.66rem,1.5vw,.76rem); font-weight:800; box-shadow:0 3px 10px rgba(149,103,103,.08); cursor:pointer; }
+    .board-date-not-today { display:inline-flex; align-items:center; padding:.2rem .55rem; border-radius:.65rem; color:#9d174d; background:#fce7f3; border:1px solid #f9a8d4; box-shadow:0 3px 10px rgba(157,23,77,.1); }
+    #boardTodayBtn.is-return { background:#be6b83; box-shadow:0 3px 10px rgba(190,107,131,.24); }
     @media (max-width:640px) { #bookingModal { padding:.5rem; align-items:flex-end; } #bookingModal > .booking-modal-shell { width:100%; max-height:96vh; border-radius:1.35rem; } #bookingModalHeader { padding:.85rem 1rem .7rem; } #bookingModalForm { padding:.85rem 1rem 1rem; } #bookingModalFooter { padding:.7rem 1rem; } #bookingModalFooter #bk_submitBtn { min-width:8rem; } }
   </style>
 </head>
@@ -686,7 +688,7 @@
               <div class="inline-flex items-center rounded-full bg-[#f6f0ea] border border-[#e8dccf] p-0.5 shadow-sm">
                 <button type="button" onclick="shiftBoardDate(-1)" title="前一天"
                   class="w-8 h-8 rounded-full text-sm font-extrabold text-[#6a5344] hover:bg-white hover:text-[#33241d] transition flex items-center justify-center">‹</button>
-                <button type="button" onclick="jumpBoardDateToday()" title="回到今天"
+                <button id="boardTodayBtn" type="button" onclick="jumpBoardDateToday()" title="回到今天"
                   class="px-3 h-8 rounded-full text-[11px] font-extrabold text-white bg-[#8c5e43] hover:brightness-105 transition shadow-sm">今天</button>
                 <button type="button" onclick="shiftBoardDate(1)" title="後一天"
                   class="w-8 h-8 rounded-full text-sm font-extrabold text-[#6a5344] hover:bg-white hover:text-[#33241d] transition flex items-center justify-center">›</button>
@@ -3164,6 +3166,15 @@
         }
         label.textContent = t;
         label.title = dateStr;
+        label.className = isToday
+          ? "text-sm sm:text-base font-extrabold text-[#33241d] tabular-nums leading-tight truncate"
+          : "board-date-not-today text-sm sm:text-base font-extrabold tabular-nums leading-tight truncate";
+        const todayBtn = document.getElementById("boardTodayBtn");
+        if (todayBtn) {
+          todayBtn.textContent = isToday ? "今天" : "回今天";
+          todayBtn.title = isToday ? "目前是今天" : "回到今天";
+          todayBtn.classList.toggle("is-return", !isToday);
+        }
       }
       const dayList = (state.bookings || []).filter(b => String(b.date || "").trim() === dateStr);
       const pending = getPendingBookingsList().length;
@@ -3205,16 +3216,19 @@
       const activeFilter = state.dayBookingsFilter || "all";
       const chip = (labelText, count, filterKey, baseCls, activeCls, action = "filter") => {
         const on = activeFilter === filterKey;
-        const disabled = action === "jump" && count === 0;
+        const isDisplayOnly = action === "none";
+        const disabled = !isDisplayOnly && action === "jump" && count === 0;
         const click = action === "jump"
           ? `jumpToDayBookings('${filterKey}', ${count})`
           : `state.dayBookingsFilter='${filterKey}'; renderBoardStats(); renderDayBookings();`;
+        const tag = isDisplayOnly ? "div" : "button";
+        const clickAttr = isDisplayOnly ? "aria-disabled=\"true\"" : `type=\"button\" ${disabled ? "disabled" : ""} onclick=\"${click}\"`;
         return `
-        <button type="button" ${disabled ? "disabled" : ""} onclick="${click}"
-          class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-left transition ${on ? activeCls : baseCls} ${disabled ? "opacity-50 cursor-not-allowed" : ""}">
+        <${tag} ${clickAttr}
+          class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-left transition ${on && !isDisplayOnly ? activeCls : baseCls} ${isDisplayOnly ? "cursor-default" : (disabled ? "opacity-50 cursor-not-allowed" : "")}">
           <span class="text-[11px] font-extrabold leading-none">${labelText}</span>
           <span class="min-w-[1.25rem] text-right text-sm font-extrabold tabular-nums leading-none">${count}</span>
-        </button>`;
+        </${tag}>`;
       };
       row.className = "grid grid-cols-2 gap-1.5 sm:grid-cols-2";
       row.innerHTML = [
@@ -3222,8 +3236,8 @@
           "bg-[#fffaf5] border-[#f0e0d0] text-[#8a5a3a] hover:bg-[#fff3e8]",
           "bg-[#8c5e43] border-[#8c5e43] text-white shadow-sm", "jump"),
         chip("已完成", done, "done",
-          "bg-[#f7f5f2] border-[#ebe6e0] text-[#6b635b] hover:bg-[#f0eeeb]",
-          "bg-stone-600 border-stone-600 text-white shadow-sm")
+          "bg-[#f7f5f2] border-[#ebe6e0] text-[#6b635b]",
+          "bg-[#f7f5f2] border-[#ebe6e0] text-[#6b635b]", "none")
       ].join("");
       const pendingBadge = document.getElementById("pendingCountBadge");
       if (pendingBadge) pendingBadge.textContent = String(pending);
@@ -3767,7 +3781,9 @@
             class="px-3 py-1.5 rounded-full text-[11px] font-extrabold ${filter === "soon" ? "bg-amber-700 text-white" : "bg-amber-50 text-amber-900 border border-amber-200"}">
             即將到 ${soonCount}
           </button>
-          ${isToday ? `<span class="px-2 py-1 rounded-full bg-[#fff7ed] text-[#9a3412] text-[10px] font-extrabold border border-[#fed7aa]">今天</span>` : ""}
+          ${isToday
+            ? `<span class="px-2 py-1 rounded-full bg-[#fff7ed] text-[#9a3412] text-[10px] font-extrabold border border-[#fed7aa]">今天</span>`
+            : `<span class="px-2 py-1 rounded-full bg-[#fce7f3] text-[#9d174d] text-[10px] font-extrabold border border-[#f9a8d4] shadow-sm">非今日・已切換日期</span>`}
         `;
       }
 
@@ -7437,14 +7453,18 @@
       // 維持使用者展開狀態
       syncFinancePayBreakdownUi();
 
-      // 未結算警示（已報到 / 尚未到來且日期已過或今天）
-      const todayStrFin = formatTodayStr();
+      // 未結算警示：只顯示預約開始時間已經過去、且尚未完成結算的預約。
+      const nowFin = new Date();
       const unsettled = (state.bookings || []).filter(b => {
         const st = String(b.status || "").trim();
-        const d = String(b.date || "");
-        if (st === "已報到") return true;
-        if (st === "尚未到來" && d && d <= todayStrFin) return true;
-        return false;
+        if (st !== "尚未到來" && st !== "已報到") return false;
+        const d = String(b.date || "").trim();
+        const tm = String(b.startTime || "").trim();
+        if (!d || !/^\d{4}-\d{1,2}-\d{1,2}$/.test(d) || !/^\d{1,2}:\d{2}$/.test(tm)) return false;
+        const [yy, mm, dd] = d.split("-").map(Number);
+        const [hh, mi] = tm.split(":").map(Number);
+        const startAt = new Date(yy, mm - 1, dd, hh, mi, 0, 0);
+        return !Number.isNaN(startAt.getTime()) && startAt.getTime() < nowFin.getTime();
       }).sort((a,b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));
       const uBox = document.getElementById("finUnsettledBox");
       if (uBox) {
@@ -7456,7 +7476,7 @@
           uBox.innerHTML = `<div class="rounded-xl bg-amber-50 border border-amber-200 overflow-hidden">
             <div class="px-3 py-2 flex items-center justify-between gap-2">
               <span class="text-[11px] font-extrabold text-amber-900">未結算 ${unsettled.length} 筆</span>
-              <span class="text-[10px] text-amber-800/80">到期或已報到尚未完成</span>
+              <span class="text-[10px] text-amber-800/80">預約時間已到，尚未完成結算</span>
             </div>
             <div class="max-h-36 overflow-y-auto divide-y divide-amber-100/80 border-t border-amber-100">${unsettled.slice(0, 10).map(b => `
               <div class="flex items-center justify-between gap-2 px-3 py-1.5 text-[11px] bg-white/50">
