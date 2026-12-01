@@ -4954,6 +4954,7 @@
         showToast("請使用「完成結算」完成預約並入帳，不可在編輯中直接改為已完成", true);
         return;
       }
+      const isRevertingCompleted = prevStatus === "已完成" && newStatus !== "已完成";
       const customerId = document.getElementById("bk_customerId").value || "";
       const selectedCustomer = state.customers.find(c => String(c.id) === String(customerId));
       const customerName = selectedCustomer ? String(selectedCustomer.name || "").trim() : "";
@@ -5077,9 +5078,10 @@
         payMethod,
         status: newStatus,
         note: document.getElementById("bk_note").value.trim(),
-        usedCouponId: prevBooking ? (prevBooking.usedCouponId || "") :
-          ((typeof getSelectedBookingCouponIds === "function" ? getSelectedBookingCouponIds() : (document.getElementById("bk_usedCouponId") ? document.getElementById("bk_usedCouponId").value : "")) || ""),
-        usedPackageId: pkgIdVal,
+        // 已完成改回未完成時，清除原結算扣抵資料；後端會先依 prev 資料退款，再保存空欄位。
+        usedCouponId: isRevertingCompleted ? "" : (prevBooking ? (prevBooking.usedCouponId || "") :
+          ((typeof getSelectedBookingCouponIds === "function" ? getSelectedBookingCouponIds() : (document.getElementById("bk_usedCouponId") ? document.getElementById("bk_usedCouponId").value : "")) || "")),
+        usedPackageId: isRevertingCompleted ? "" : pkgIdVal,
         forceBlocked
       };
       const btn = document.getElementById("bk_submitBtn");
