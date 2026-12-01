@@ -4322,16 +4322,22 @@
 
       // 還原套票：優先 usedPackageId；否則從服務文字推斷
       const pkgHid = document.getElementById("bk_packageId");
-      let pkgId = String(b.usedPackageId || "").trim();
+      // 同時讀取預約欄位與結算備註，避免舊資料只在其中一處保存多張套票。
+      const recoveredPkgIds = String(b.usedPackageId || "").split(",").map(x => x.trim()).filter(Boolean);
+      const notePkgRe = /\[套票:([^\]|｜]+)(?:｜|\])/g;
+      let notePkgMatch;
+      while ((notePkgMatch = notePkgRe.exec(String(b.note || ""))) !== null) {
+        const id = String(notePkgMatch[1] || "").trim();
+        if (id && recoveredPkgIds.indexOf(id) === -1) recoveredPkgIds.push(id);
+      }
+      let pkgId = recoveredPkgIds.join(",");
       if (!pkgId && b.customerId) {
         const { pkgParts } = classifyServiceParts(b.service);
-        if (pkgParts.length) {
-          const hit = (state.packages || []).find(p =>
-            String(p.customerId) === String(b.customerId) &&
-            pkgParts.some(name => String(p.name || "").indexOf(name) !== -1 || name.indexOf(String(p.name || "")) !== -1)
-          );
-          if (hit) pkgId = hit.id;
-        }
+        const hits = (state.packages || []).filter(p =>
+          String(p.customerId) === String(b.customerId) &&
+          pkgParts.some(name => String(p.name || "").indexOf(name) !== -1 || name.indexOf(String(p.name || "")) !== -1)
+        );
+        pkgId = hits.map(p => p.id).join(",");
       }
       // 付款為套票但沒有 usedPackageId：嘗試找該會員尚有餘堂或名稱相符的套票
       if (!pkgId && b.customerId && (String(b.payMethod || "").indexOf("三堂套票") !== -1 || String(b.payMethod || "").indexOf("套票") !== -1)) {
@@ -4366,8 +4372,10 @@
         // 不重設顧客下拉時也要刷新套票列
         const hint = document.getElementById("bk_customerPackageHint");
         if (hint && b.customerId) {
+          const selectedPkgSet = new Set(String(pkgId || "").split(",").map(x => x.trim()).filter(Boolean));
           const pkgs = (state.packages || []).filter(p =>
-            String(p.customerId) === String(b.customerId) && safeNumber(p.remainingSessions, 0) > 0
+            String(p.customerId) === String(b.customerId) &&
+            (safeNumber(p.remainingSessions, 0) > 0 || selectedPkgSet.has(String(p.id)))
           );
           if (pkgs.length) {
             hint.classList.remove("hidden");
@@ -4377,6 +4385,7 @@
                   <div class="min-w-0">
                     <span class="font-bold">${esc(p.name)}</span>
                     <span class="ml-1">剩 <strong>${safeNumber(p.remainingSessions, 0)}</strong>/${safeNumber(p.totalSessions, 3)} 堂</span>
+                    ${selectedPkgSet.has(String(p.id)) ? `<span class="ml-1 text-indigo-700 font-extrabold">（本預約已選）</span>` : ""}
                   </div>
                   <button type="button" onclick="addPackageAsBookingItem('${escJs(p.id)}')" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-extrabold shrink-0">＋加入</button>
                 </div>`).join("");
