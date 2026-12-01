@@ -2750,6 +2750,10 @@
       renderCustomersTab();
       renderCouponsTab();
       renderFinanceTab();
+      // 結算／退回後若目前停留在帳務「套票」分頁，立即重繪套票堂數，不需手動同步。
+      if (state.financeSubTab === "packages" && typeof renderPackagesFinanceList === "function") {
+        renderPackagesFinanceList();
+      }
       renderCatalogTab();
       renderBlockedSlotsTab();
       // 維持目前選取的日期明細，避免存檔後右側當日列表看起來「沒更新」
@@ -2778,7 +2782,10 @@
       // saveBookingAdmin 在退回結算時會回傳完整快照，讓套票／儲值／優惠券與帳務立即同步。
       if (result && result.ok && Array.isArray(result.packages) && Array.isArray(result.bookings)) {
         applyAdminSnapshot(result);
-        try { renderFinanceTab(); } catch (_) {}
+        try {
+          renderFinanceTab();
+          if (state.financeSubTab === "packages" && typeof renderPackagesFinanceList === "function") renderPackagesFinanceList();
+        } catch (_) {}
         return true;
       }
       if (!result || !result.ok || !result.booking || !result.booking.id) {
@@ -4992,11 +4999,15 @@
         showToast("請先搜尋並選擇已建檔的會員，才能新增或儲存預約", true);
         return;
       }
-      const serviceText = document.getElementById("bk_service").value.trim();
       if (!customerName) {
         showToast("請選擇或填寫客人姓名", true);
         return;
       }
+      // 編輯時若有從快速挑選新增項目或調整多張套票，儲存前再重算一次，確保服務與金額寫回預約。
+      if ((state.selectedAdminBookingServiceIds || []).length || getSelectedBookingPackageIds().length) {
+        recalcAdminBookingFromSelectedItems(true);
+      }
+      const serviceText = document.getElementById("bk_service").value.trim();
       if (!serviceText) {
         showToast("請填寫預約項目", true);
         return;
@@ -5004,11 +5015,13 @@
       const firstSelectedItem = state.selectedAdminBookingServiceIds.length > 0
         ? state.catalog.find(x => String(x.id) === String(state.selectedAdminBookingServiceIds[0]))
         : state.catalog.find(item => serviceText.indexOf(item.name) !== -1);
-      const payMethod = prevBooking ? String(prevBooking.payMethod || "現金") : document.getElementById("bk_payMethod").value;
-      const pkgIdVal = prevBooking
-        ? String(prevBooking.usedPackageId || "")
-        : ((document.getElementById("bk_packageId") && document.getElementById("bk_packageId").value) || "");
-      // 編輯時只修改預估金額，不改動既有付款／套票結算資料
+      // 尚未完成的預約應以編輯畫面目前的付款方式與套票選擇為準，不能沿用舊值蓋掉新項目設定。
+      const payMethod = (prevBooking && prevStatus === "已完成")
+        ? String(document.getElementById("bk_payMethod").value || prevBooking.payMethod || "現金")
+        : String(document.getElementById("bk_payMethod").value || (prevBooking && prevBooking.payMethod) || "現金");
+      const currentPkgId = (document.getElementById("bk_packageId") && document.getElementById("bk_packageId").value) || "";
+      const pkgIdVal = currentPkgId || (prevBooking && prevStatus === "已完成" ? String(prevBooking.usedPackageId || "") : "");
+      // 編輯時只修改預估金額；已完成預約改回未完成則由後端先退回原結算資料。
       let finalPrice = safeNumber(document.getElementById("bk_finalPrice").value, 0);
       if (!prevBooking && payMethod === "三堂套票") finalPrice = 0;
 
