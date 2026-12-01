@@ -1399,7 +1399,7 @@
             <label class="font-extrabold text-[#33241d]">🎫 選擇核銷套票方案 *</label>
             <button type="button" onclick="openQuickPackageFromSettle()" class="text-[11px] font-bold text-[#8c5e43] underline">+ 新增套票</button>
           </div>
-          <select id="st_packageId" onchange="onSettlePackageChange()" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white font-bold text-[#33241d]"></select>
+          <select id="st_packageId" multiple size="4" onchange="onSettlePackageChange()" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white font-bold text-[#33241d]"></select><p class="text-[11px] text-[#8b7365]">可按住 Ctrl／⌘ 多選；每張套票各扣 1 堂。</p>
           <div id="st_packageHistoryHint" class="text-[11px] text-[#6a4f3f] leading-relaxed"></div>
         </div>
 
@@ -3504,10 +3504,10 @@
       const b = booking || {};
       const raw = String(b.service || "").trim();
       if (raw) return raw;
-      const pkgId = String(b.usedPackageId || "").trim();
-      if (pkgId) {
-        const pkg = (state.packages || []).find(x => String(x.id) === pkgId);
-        if (pkg) return `${String(pkg.name || "套票").trim()}（套票扣1堂）`;
+      const pkgIds = String(b.usedPackageId || "").split(",").map(x => x.trim()).filter(Boolean);
+      if (pkgIds.length) {
+        const names = pkgIds.map(id => (state.packages || []).find(x => String(x.id) === id)).filter(Boolean).map(pkg => `${String(pkg.name || "套票").trim()}（套票扣1堂）`);
+        if (names.length) return names.join(" + ");
       }
       if (String(b.payMethod || "").indexOf("套票") !== -1 || String(b.category || "").indexOf("套票") !== -1) {
         return `${String(b.category || "套票").trim()}（套票扣1堂）`;
@@ -3983,7 +3983,8 @@
         riskBox.innerHTML = "";
       }
 
-      const defaultPay = ["現金", "轉帳", "扣儲值金", "三堂套票"].indexOf(b.payMethod) !== -1 ? b.payMethod : "現金";
+      const hasUsedPackages = String(b.usedPackageId || "").split(",").map(x => x.trim()).filter(Boolean).length > 0;
+      const defaultPay = ["現金", "轉帳", "扣儲值金", "三堂套票"].indexOf(b.payMethod) !== -1 ? b.payMethod : (hasUsedPackages ? "三堂套票" : "現金");
       document.getElementById("st_payMethod").value = defaultPay;
 
       const coupSel = document.getElementById("st_couponId");
@@ -4006,7 +4007,7 @@
         : [];
       if (availPkgs.length > 0) {
         pkgSel.innerHTML = availPkgs.map(p =>
-          `<option value="${esc(p.id)}">${esc(p.name)}（剩餘 ${safeNumber(p.remainingSessions, 0)}/${safeNumber(p.totalSessions, 3)} 堂${p.expiresDate ? `・效期 ${esc(p.expiresDate)}` : ""}）</option>`
+          `<option value="${esc(p.id)}" ${String(b.usedPackageId || "").split(",").map(x => x.trim()).indexOf(String(p.id)) !== -1 ? "selected" : ""}>${esc(p.name)}（剩餘 ${safeNumber(p.remainingSessions, 0)}/${safeNumber(p.totalSessions, 3)} 堂${p.expiresDate ? `・效期 ${esc(p.expiresDate)}` : ""}）</option>`
         ).join("");
       } else {
         pkgSel.innerHTML = `<option value="">⚠️ 此會員目前無可用套票（請點右上方新增）</option>`;
@@ -4122,7 +4123,7 @@
       const method = document.getElementById("st_payMethod").value;
       const finalPrice = safeNumber(document.getElementById("st_finalPrice").value, 0);
       const splitCashFallback = document.getElementById("st_splitCashFallback").checked;
-      const packageId = document.getElementById("st_packageId").value;
+      const packageId = Array.from(document.getElementById("st_packageId").selectedOptions).map(o => o.value).filter(Boolean).join(",");
       const b = state.bookings.find(x => String(x.id) === String(bkId));
       const cust = b && b.customerId ? state.customers.find(c => String(c.id) === String(b.customerId)) : null;
 
@@ -4336,7 +4337,7 @@
       }
       if (pkgHid) pkgHid.value = pkgId || "";
 
-      const packageObj = pkgId ? (state.packages || []).find(p => String(p.id) === String(pkgId)) : null;
+      const packageObj = pkgId ? (state.packages || []).find(p => String(p.id) === String(pkgId.split(",")[0])) : null;
       state.selectedAdminBookingServiceIds = matchCatalogIdsFromServiceParts(b.service || "", packageObj);
       state.activeAdminBookingCategory = "";
 
@@ -4614,12 +4615,25 @@
       showToast("已取消使用套票（儲存後才會生效）");
     }
 
+    function getSelectedBookingPackageIds() {
+      const hid = document.getElementById("bk_packageId");
+      return String(hid ? hid.value : "").split(",").map(x => x.trim()).filter(Boolean);
+    }
+    function removeBookingPackage(packageId) {
+      const hid = document.getElementById("bk_packageId");
+      const ids = getSelectedBookingPackageIds().filter(id => id !== String(packageId));
+      if (hid) hid.value = ids.join(",");
+      if (!ids.length) { const pay = document.getElementById("bk_payMethod"); if (pay && pay.value === "三堂套票") pay.value = "現金"; }
+      recalcAdminBookingFromSelectedItems(true);
+    }
     function addPackageAsBookingItem(packageId) {
       const p = (state.packages || []).find(x => String(x.id) === String(packageId));
       if (!p) return showToast("找不到套票", true);
       if (safeNumber(p.remainingSessions, 0) <= 0) return showToast("此套票已無剩餘堂數", true);
       const pkgHid = document.getElementById("bk_packageId");
-      if (pkgHid) pkgHid.value = p.id;
+      const ids = getSelectedBookingPackageIds();
+      if (ids.indexOf(String(p.id)) === -1) ids.push(String(p.id));
+      if (pkgHid) pkgHid.value = ids.join(",");
       const hasExtras = (state.selectedAdminBookingServiceIds || []).length > 0;
       const payEl = document.getElementById("bk_payMethod");
       if (payEl) {
@@ -4778,10 +4792,10 @@
         if (cp) discount = safeNumber(cp.discountAmount, 0);
       }
 
-      const pkgId = (document.getElementById("bk_packageId") && document.getElementById("bk_packageId").value) || "";
-      const pkg = pkgId ? (state.packages || []).find(x => String(x.id) === String(pkgId)) : null;
-      const pkgDur = pkg ? getPackageDurationMinutes(pkg) : 0;
-      const pkgLabel = pkg ? `${pkg.name}（套票扣1堂）` : "";
+      const pkgIds = getSelectedBookingPackageIds();
+      const pkgs = pkgIds.map(id => (state.packages || []).find(x => String(x.id) === String(id))).filter(Boolean);
+      const pkgDur = pkgs.reduce((sum, pkg) => sum + getPackageDurationMinutes(pkg), 0);
+      const pkgLabel = pkgs.map(pkg => `${pkg.name}（套票扣1堂）`).join(" + ");
 
       const itemsPrice = selectedItems.reduce((s, i) => s + safeNumber(i.price, 0), 0);
       const itemsDur = selectedItems.reduce((s, i) => s + safeNumber(i.duration, 0), 0);
@@ -4791,9 +4805,9 @@
 
       // package free; add-ons priced
       const totalP = Math.max(0, itemsPrice - discount);
-      const totalD = (pkgDur + itemsDur) || (pkg ? pkgDur : 60) || 60;
+      const totalD = (pkgDur + itemsDur) || (pkgs.length ? pkgDur : 60) || 60;
 
-      if (overwriteFields && (selectedItems.length > 0 || pkg)) {
+      if (overwriteFields && (selectedItems.length > 0 || pkgs.length)) {
         document.getElementById("bk_service").value = namesParts.join(" + ");
         if (typeof syncBookingServiceChipsFromInput === "function") syncBookingServiceChipsFromInput();
         document.getElementById("bk_finalPrice").value = totalP;
@@ -4804,20 +4818,16 @@
 
       const selectedBox = document.getElementById("bk_selectedItemsList");
       const badge = document.getElementById("bk_selectedCountBadge");
-      if (badge) badge.textContent = `已選 ${(pkg ? 1 : 0) + selectedItems.length} 項`;
+      if (badge) badge.textContent = `已選 ${pkgs.length + selectedItems.length} 項`;
       if (selectedBox && overwriteFields) {
         let htmlParts = [];
-        if (pkg) {
+        pkgs.forEach(pkg => {
           htmlParts.push(`
             <div class="p-2 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-between gap-2 text-xs">
-              <div class="min-w-0">
-                <span class="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-bold mr-1">套票扣堂</span>
-                <span class="font-bold text-[#33241d]">${esc(pkg.name)}</span>
-                <span class="text-[11px] text-indigo-800 ml-1">約 ${pkgDur} 分 / 完成 -1 堂</span>
-              </div>
-              <button type="button" onclick="clearBookingPackageSelection()" class="text-rose-700 font-bold px-1.5 hover:bg-rose-50 rounded">✕</button>
+              <div class="min-w-0"><span class="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-bold mr-1">套票扣堂</span><span class="font-bold text-[#33241d]">${esc(pkg.name)}</span><span class="text-[11px] text-indigo-800 ml-1">約 ${getPackageDurationMinutes(pkg)} 分 / 完成 -1 堂</span></div>
+              <button type="button" onclick="removeBookingPackage('${escJs(pkg.id)}')" class="text-rose-700 font-bold px-1.5 hover:bg-rose-50 rounded">✕</button>
             </div>`);
-        }
+        });
         selectedItems.forEach(item => {
           htmlParts.push(`
             <div class="p-2 rounded-xl bg-[#fffaf5] border border-[#e6d5c3] flex items-center justify-between gap-2 text-xs">
@@ -4836,10 +4846,10 @@
       }
 
       const payEl = document.getElementById("bk_payMethod");
-      if (payEl && pkg && selectedItems.length > 0 && payEl.value === "三堂套票") {
+      if (payEl && pkgs.length && selectedItems.length > 0 && payEl.value === "三堂套票") {
         payEl.value = "現金";
       }
-      if (payEl && pkg && selectedItems.length === 0) {
+      if (payEl && pkgs.length && selectedItems.length === 0) {
         let hasPkgOpt = false;
         for (let i = 0; i < payEl.options.length; i++) {
           if (payEl.options[i].value === "三堂套票") { hasPkgOpt = true; break; }
@@ -4991,15 +5001,9 @@
 
       // 套票剩餘堂數檢查
       if (pkgIdVal && !prevBooking) {
-        const pkg = (state.packages || []).find(p => String(p.id) === String(pkgIdVal));
-        if (!pkg) {
-          showToast("找不到指定套票，請重新選擇", true);
-          return;
-        }
-        if (safeNumber(pkg.remainingSessions, 0) <= 0) {
-          showToast("此套票已無剩餘堂數，請取消套票或改選其他", true);
-          return;
-        }
+        const chosenPkgs = pkgIdVal.split(",").map(id => (state.packages || []).find(p => String(p.id) === String(id))).filter(Boolean);
+        if (chosenPkgs.length !== pkgIdVal.split(",").filter(Boolean).length) { showToast("找不到指定套票，請重新選擇", true); return; }
+        if (chosenPkgs.some(pkg => safeNumber(pkg.remainingSessions, 0) <= 0)) { showToast("其中一張套票已無剩餘堂數，請取消或改選其他套票", true); return; }
       }
 
       // 儲值金不足提醒（可改現金，不強制擋）
