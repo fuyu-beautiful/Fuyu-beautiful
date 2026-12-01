@@ -677,7 +677,7 @@
             <div class="flex items-center gap-2.5 min-w-0">
               <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#f3e6da] to-[#e8d5c4] border border-[#e2d0be] flex items-center justify-center text-base shrink-0 shadow-sm">📅</div>
               <div class="min-w-0">
-                <div class="text-[11px] font-bold text-[#9b8577] tracking-wide">當日看板</div>
+                <div class="text-[11px] font-bold text-[#9b8577] tracking-wide">看板</div>
                 <div class="board-date-line">
                   <div id="boardDateLabel" class="text-sm sm:text-base font-extrabold text-[#33241d] tabular-nums leading-tight truncate">—</div>
                   <span id="boardNextBooking" aria-live="polite"></span>
@@ -4081,8 +4081,9 @@
       const cust = b && b.customerId ? state.customers.find(c => String(c.id) === String(b.customerId)) : null;
       const finalPrice = safeNumber(document.getElementById("st_finalPrice").value, 0);
 
-      pkgBox.classList.toggle("hidden", method !== "三堂套票");
-      if (method === "三堂套票") {
+      const hasBookingPackages = !!(b && String(b.usedPackageId || "").split(",").map(x => x.trim()).filter(Boolean).length);
+      pkgBox.classList.toggle("hidden", method !== "三堂套票" && !hasBookingPackages);
+      if (method === "三堂套票" || hasBookingPackages) {
         onSettlePackageChange();
       }
 
@@ -4123,8 +4124,11 @@
       const method = document.getElementById("st_payMethod").value;
       const finalPrice = safeNumber(document.getElementById("st_finalPrice").value, 0);
       const splitCashFallback = document.getElementById("st_splitCashFallback").checked;
-      const packageId = Array.from(document.getElementById("st_packageId").selectedOptions).map(o => o.value).filter(Boolean).join(",");
+      const selectedPackageIds = Array.from(document.getElementById("st_packageId").selectedOptions).map(o => o.value).filter(Boolean);
       const b = state.bookings.find(x => String(x.id) === String(bkId));
+      const savedPackageIds = b ? String(b.usedPackageId || "").split(",").map(x => x.trim()).filter(Boolean) : [];
+      // 若結算視窗沒有可選值，沿用預約建立時保存的多張套票，避免加購服務使套票被漏送。
+      const packageId = (selectedPackageIds.length ? selectedPackageIds : savedPackageIds).join(",");
       const cust = b && b.customerId ? state.customers.find(c => String(c.id) === String(b.customerId)) : null;
 
       if (method === "扣儲值金") {
@@ -4133,14 +4137,14 @@
           return showToast(`儲值金餘額不足（目前 $${safeNumber(cust.balance, 0).toLocaleString()}），請勾選「剩餘不足改以現金結帳」或更換付款方式`, true);
         }
       }
-      if (method === "三堂套票") {
+      if (method === "三堂套票" || packageId) {
         if (!cust) return showToast("非會員散客無法使用三堂套票", true);
         if (!packageId) return showToast("請先選擇或新增三堂套票方案", true);
       }
       const settleSummary = [
         b ? `${b.customerName}｜${b.date} ${b.startTime}` : "",
         `實收 $${finalPrice.toLocaleString()}`,
-        `付款：${method}${method === "三堂套票" ? "（扣1堂）" : ""}`
+        `付款：${method}${packageId ? `（核銷 ${packageId.split(",").filter(Boolean).length} 張套票、各1堂）` : ""}`
       ].filter(Boolean).join("\n");
       if (!confirm(`請再次確認完成結算：\n\n${settleSummary}\n\n確定後將入帳／扣堂，預約標記為已完成。`)) return;
 
@@ -4163,7 +4167,7 @@
         });
         applyAdminSnapshot(snap);
         closeSettleModal();
-        showToast(method === "三堂套票" ? "已完成結算並自動扣除套票 1 堂！" : "已完成結算，來客數與收入已同步更新！");
+        showToast(packageId ? `已完成結算並扣除 ${packageId.split(",").filter(Boolean).length} 張套票、各 1 堂！` : "已完成結算，來客數與收入已同步更新！");
       } catch (err) {
         showToast(err.message || "結算失敗", true);
       } finally {
