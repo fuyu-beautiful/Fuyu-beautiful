@@ -3541,13 +3541,32 @@
       return /套票扣|扣\s*1\s*堂|（套票/.test(t) || /\(套票/.test(t);
     }
 
+    function getCatalogDisplayName(item) {
+      if (!item) return "";
+      const name = String(item.name || "").trim();
+      const category = String(item.category || "").trim();
+      if (!name) return category;
+      if (!category || name.indexOf(category) === 0) return name;
+      return `${category} ${name}`;
+    }
+    function formatServicePartForDisplay(part) {
+      const raw = String(part || "").trim();
+      if (!raw) return raw;
+      const hit = (state.catalog || []).slice().sort((a, b) => String(b.name || "").length - String(a.name || "").length).find(item => {
+        const name = String(item.name || "").trim();
+        return name && (raw === name || raw.indexOf(name) !== -1);
+      });
+      if (!hit) return raw;
+      const full = getCatalogDisplayName(hit);
+      return raw.indexOf(String(hit.category || "").trim()) !== -1 ? raw : full;
+    }
     function classifyServiceParts(service) {
       const parts = splitServiceItems(service);
       const pkgParts = [];
       const addOnParts = [];
       parts.forEach(p => {
         if (isPackageServicePart(p)) pkgParts.push(p.replace(/（套票扣1堂）/g, "").replace(/\(套票扣1堂\)/g, "").trim());
-        else addOnParts.push(p);
+        else addOnParts.push(formatServicePartForDisplay(p));
       });
       return { pkgParts, addOnParts, parts };
     }
@@ -4834,7 +4853,7 @@
       const itemsDur = selectedItems.reduce((s, i) => s + safeNumber(i.duration, 0), 0);
       const namesParts = [];
       if (pkgLabel) namesParts.push(pkgLabel);
-      selectedItems.forEach(i => namesParts.push(i.name));
+      selectedItems.forEach(i => namesParts.push(getCatalogDisplayName(i)));
 
       // package free; add-ons priced
       const totalP = Math.max(0, itemsPrice - discount);
