@@ -1359,10 +1359,19 @@
         <input type="hidden" id="st_bookingId" />
         <input type="hidden" id="st_basePrice" value="0" />
 
-        <div class="p-3 rounded-2xl bg-[#faf6f2] border border-[#ece0d3] flex items-center justify-between">
-          <span class="text-[#6a4f3f] font-semibold">原定項目金額</span>
-          <span id="st_basePriceText" class="text-sm font-extrabold text-[#33241d]">$0</span>
-        </div>
+        <details class="rounded-2xl bg-[#faf6f2] border border-[#ece0d3] overflow-hidden">
+          <summary class="p-3 flex items-center justify-between gap-3 cursor-pointer list-none select-none">
+            <span class="flex items-center gap-2 text-[#6a4f3f] font-semibold">
+              <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-white border border-[#e5d5c7] text-[10px]">＋</span>
+              <span>原定項目金額</span>
+            </span>
+            <span id="st_basePriceText" class="text-sm font-extrabold text-[#33241d]">$0</span>
+          </summary>
+          <div class="px-3 pb-3 pt-0 border-t border-[#ece0d3]">
+            <div class="text-[10px] font-extrabold text-[#9b8577] mb-1.5 pt-2">本次預約項目</div>
+            <div id="st_baseItemsText" class="text-[11px] text-[#4a382f] leading-relaxed">未填項目</div>
+          </div>
+        </details>
 
         <div>
           <label class="block font-bold text-[#4a382f] mb-1">是否使用優惠券</label>
@@ -3464,9 +3473,24 @@
       }
       const itemLabel = matchedItem || srv || matchedCat || "其他";
       const text = `${matchedCat} ${srv}`;
+      const hasWax = text.indexOf("熱蠟") !== -1;
+      const hasJapanese = text.indexOf("冰肌") !== -1 || text.indexOf("日式") !== -1 || text.indexOf("淨毛") !== -1;
+
+      // 同一筆預約含有不同服務分類時，不以其中一種分類代表整筆預約，改用「其他」色。
+      if (hasWax && hasJapanese) {
+        return {
+          typeKey: "other",
+          typeLabel: "其他",
+          pillClass: "bg-[#f2e8de] text-[#6a4832] border border-[#e3d1c0]",
+          chipClass: "bg-[#f7f0e8] text-[#6a4832] border border-[#e3d1c0]",
+          cardClass: "border-l-4 border-l-[#c4a484] bg-[#fcfaf8] border-[#eee3d8]",
+          railClass: "bg-[#c4a484]",
+          label: itemLabel
+        };
+      }
 
       // 與月曆一致：熱蠟／日式冰肌／其他，僅用左側色條＋淡底，不整塊染色
-      if (text.indexOf("熱蠟") !== -1) {
+      if (hasWax) {
         return {
           typeKey: "wax",
           typeLabel: "熱蠟",
@@ -3477,7 +3501,7 @@
           label: itemLabel
         };
       }
-      if (text.indexOf("冰肌") !== -1 || text.indexOf("日式") !== -1 || text.indexOf("淨毛") !== -1) {
+      if (hasJapanese) {
         return {
           typeKey: "japanese",
           typeLabel: "日式",
@@ -4003,7 +4027,15 @@
       document.getElementById("st_basePriceText").textContent = `$${basePrice.toLocaleString()}`;
       document.getElementById("st_bookingSummary").textContent = `${b.date} ${b.startTime} · ${b.customerName}（${b.service || "未指定項目"}）`;
       document.getElementById("st_finalPrice").value = basePrice;
-      document.getElementById("st_note").value = b.note || "";
+      // 結算備註是本次結帳的新紀錄，不沿用預約備註，讓店家自行填寫。
+      document.getElementById("st_note").value = "";
+      const baseItemsBox = document.getElementById("st_baseItemsText");
+      if (baseItemsBox) {
+        const displayService = getBookingServiceDisplayText(b);
+        baseItemsBox.innerHTML = displayService
+          ? renderServiceItemsHtml(displayService, "schedule")
+          : `<span class="text-[#8b7365]">未填項目</span>`;
+      }
       document.getElementById("st_splitCashFallback").checked = false;
 
       // 顯示該會員諮詢表高風險紅旗提醒
