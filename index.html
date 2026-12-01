@@ -3500,12 +3500,26 @@
     }
 
     function splitServiceItems(service) {
-      return String(service || "")
-        .split(/\s*[+＋]\s*|\s*、\s*/)
-        .map(s => s.trim())
-        .filter(Boolean);
+      let text = String(service || "");
+      if (!text.trim()) return [];
+      // 服務名稱可能本身含「+」（例如 VIO + 腋下），先保護完整價目名稱再拆分。
+      const protectedNames = [];
+      const catalogNames = (state.catalog || []).map(item => String(item.name || "").trim()).filter(Boolean)
+        .sort((a, b) => b.length - a.length);
+      catalogNames.forEach(name => {
+        if (protectedNames.some(x => x.name === name)) return;
+        const token = `__FUYU_SERVICE_${protectedNames.length}__`;
+        if (text.indexOf(name) !== -1) {
+          text = text.split(name).join(token);
+          protectedNames.push({ token, name });
+        }
+      });
+      return text.split(/\s*[+＋]\s*|\s*、\s*/).map(s => {
+        let out = s.trim();
+        protectedNames.forEach(x => { out = out.split(x.token).join(x.name); });
+        return out.trim();
+      }).filter(Boolean);
     }
-
     // 套票有時只保存套票 ID，服務文字可能為空；時序與月曆使用此 fallback。
     function getBookingServiceDisplayText(booking) {
       const b = booking || {};
