@@ -284,6 +284,9 @@
     #boardNextBooking.is-visible { display:inline-flex; align-items:center; max-width:min(100%,18rem); padding:.34rem .7rem; border:1px solid #e8cfc5; border-radius:999px; background:#fff5f1; color:#956767; font-size:clamp(.66rem,1.5vw,.76rem); font-weight:800; box-shadow:0 3px 10px rgba(149,103,103,.08); cursor:pointer; }
     .board-date-not-today { display:inline-flex; align-items:center; padding:.2rem .55rem; border-radius:.65rem; color:#9d174d; background:#fce7f3; border:1px solid #f9a8d4; box-shadow:0 3px 10px rgba(157,23,77,.1); }
     #boardTodayBtn.is-return { background:#be6b83; box-shadow:0 3px 10px rgba(190,107,131,.24); }
+    .service-mixed-pill { background:linear-gradient(135deg,#fda4af 0%,#fb7185 47%,#7dd3fc 53%,#38bdf8 100%) !important; color:#4a2430 !important; border-color:#f9a8d4 !important; }
+    .service-mixed-chip { background:linear-gradient(135deg,rgba(254,205,211,.95) 0%,rgba(253,164,175,.9) 47%,rgba(186,230,253,.95) 53%,rgba(125,211,252,.9) 100%) !important; color:#4a2430 !important; border-color:#e7b6c2 !important; }
+    .service-mixed-rail { background:linear-gradient(180deg,#fb7185 0%,#fda4af 47%,#7dd3fc 53%,#38bdf8 100%) !important; }
     @media (max-width:640px) { #bookingModal { padding:.5rem; align-items:flex-end; } #bookingModal > .booking-modal-shell { width:100%; max-height:96vh; border-radius:1.35rem; } #bookingModalHeader { padding:.85rem 1rem .7rem; } #bookingModalForm { padding:.85rem 1rem 1rem; } #bookingModalFooter { padding:.7rem 1rem; } #bookingModalFooter #bk_submitBtn { min-width:8rem; } }
   </style>
 </head>
@@ -3476,15 +3479,15 @@
       const hasWax = text.indexOf("熱蠟") !== -1;
       const hasJapanese = text.indexOf("冰肌") !== -1 || text.indexOf("日式") !== -1 || text.indexOf("淨毛") !== -1;
 
-      // 同一筆預約含有不同服務分類時，不以其中一種分類代表整筆預約，改用「其他」色。
+      // 同一筆預約含有熱蠟與日式／淨毛時，同時呈現兩種分類顏色。
       if (hasWax && hasJapanese) {
         return {
-          typeKey: "other",
-          typeLabel: "其他",
-          pillClass: "bg-[#f2e8de] text-[#6a4832] border border-[#e3d1c0]",
-          chipClass: "bg-[#f7f0e8] text-[#6a4832] border border-[#e3d1c0]",
-          cardClass: "border-l-4 border-l-[#c4a484] bg-[#fcfaf8] border-[#eee3d8]",
-          railClass: "bg-[#c4a484]",
+          typeKey: "mixed",
+          typeLabel: "熱蠟＋日式",
+          pillClass: "service-mixed-pill border",
+          chipClass: "service-mixed-chip border",
+          cardClass: "border-l-4 border-l-rose-400 bg-gradient-to-r from-rose-50/50 via-white to-sky-50/60 border-sky-100",
+          railClass: "service-mixed-rail",
           label: itemLabel
         };
       }
@@ -3906,7 +3909,7 @@
         const tagsHtml = cust ? renderCustomerTagsHtml(cust.tags, "sm") : "";
         const typeBadge = `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${colorStyle.pillClass}">${esc(colorStyle.typeLabel || "其他")}</span>`;
         const displayService = getBookingServiceDisplayText(b);
-        const railCls = isCompleted
+        const railCls = isCompleted && colorStyle.typeKey !== "mixed"
           ? "bg-[#d9d0c6]"
           : soon
             ? "bg-emerald-500"
