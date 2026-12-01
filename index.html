@@ -7380,9 +7380,9 @@
     }
     function transactionCountsAsCashA(t) {
       const type = String((t && t.type) || "");
-      const cash = Math.max(0, safeNumber(t && t.cashPaid, 0));
-      if (cash <= 0) return false;
-      return type === "儲值入帳" || type === "套票售出" || type === "消費扣儲值";
+      const cash = safeNumber(t && t.cashPaid, 0);
+      if (cash === 0) return false;
+      return type === "儲值入帳" || type === "套票售出" || type === "消費扣儲值" || type === "消費退回現金";
     }
     function toggleExpenseForm() {
       state.expenseFormOpen = !state.expenseFormOpen;
@@ -7462,7 +7462,7 @@
       const txCashA = (state.transactions || []).reduce((s, t) => {
         if (!String(t.time || "").startsWith(periodPrefix)) return s;
         if (!transactionCountsAsCashA(t)) return s;
-        return s + Math.max(0, safeNumber(t.cashPaid, 0));
+        return s + safeNumber(t.cashPaid, 0);
       }, 0);
       const serviceRev = bookingCashA + txCashA;
 
