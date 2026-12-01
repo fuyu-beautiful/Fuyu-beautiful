@@ -2775,6 +2775,12 @@
 
     /** 套用單筆預約儲存結果，避免為了確認一筆資料而下載整份後台快照。 */
     function applyBookingSaveResult(result) {
+      // saveBookingAdmin 在退回結算時會回傳完整快照，讓套票／儲值／優惠券與帳務立即同步。
+      if (result && result.ok && Array.isArray(result.packages) && Array.isArray(result.bookings)) {
+        applyAdminSnapshot(result);
+        try { renderFinanceTab(); } catch (_) {}
+        return true;
+      }
       if (!result || !result.ok || !result.booking || !result.booking.id) {
         throw new Error((result && result.error) || "預約儲存結果不完整，請重新同步確認");
       }
