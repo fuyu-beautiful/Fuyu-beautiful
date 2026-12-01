@@ -4256,37 +4256,36 @@
     }
 
     function matchCatalogIdsFromServiceParts(serviceText, packageObj) {
-      const parts = splitServiceItems(serviceText);
-      const pkgName = packageObj ? String(packageObj.name || "").trim() : "";
-      const remain = parts.filter(p => {
-        if (isPackageServicePart(p)) return false;
-        if (!pkgName) return true;
-        // 排除套票名稱本身（避免被誤判成加選項目）
-        if (p === pkgName) return false;
-        if (p.indexOf(pkgName) !== -1 || pkgName.indexOf(p) !== -1) return false;
-        // 去掉「（套票扣1堂）」後再比一次
-        const cleaned = p.replace(/（套票扣1堂）/g, "").replace(/\(套票扣1堂\)/g, "").trim();
-        if (cleaned === pkgName) return false;
-        return true;
-      });
-      const catalogSorted = (state.catalog || []).slice().sort((a, b) =>
-        String(b.name || "").length - String(a.name || "").length
-      );
+      const text = String(serviceText || "").trim();
+      if (!text) return [];
+      const pkgNames = [];
+      if (packageObj && packageObj.name) pkgNames.push(String(packageObj.name).trim());
+      // 服務名稱本身可能包含「+」（例如 VIO + 腋下），不可再用 + 拆分後模糊比對。
+      const candidates = (state.catalog || []).filter(item => {
+        const name = String(item.name || "").trim();
+        if (!name || !item.active || isPackageLikeCatalogItem(item)) return false;
+        if (pkgNames.some(p => name === p || name.indexOf(p) !== -1 || p.indexOf(name) !== -1)) return false;
+        return text.indexOf(name) !== -1;
+      }).sort((a, b) => String(b.name || "").length - String(a.name || "").length);
+      const occupied = [];
       const ids = [];
-      remain.forEach(p => {
-        const found = catalogSorted.find(item => {
-          const n = String(item.name || "").trim();
-          if (!n) return false;
-          return n === p || p.indexOf(n) !== -1 || n.indexOf(p) !== -1;
-        });
-        if (found) {
-          const id = String(found.id);
-          if (ids.indexOf(id) === -1) ids.push(id);
+      candidates.forEach(item => {
+        const name = String(item.name || "").trim();
+        let pos = text.indexOf(name);
+        while (pos !== -1) {
+          const end = pos + name.length;
+          const overlaps = occupied.some(r => pos < r.end && end > r.start);
+          if (!overlaps) {
+            occupied.push({ start: pos, end });
+            const id = String(item.id);
+            if (ids.indexOf(id) === -1) ids.push(id);
+            break;
+          }
+          pos = text.indexOf(name, pos + 1);
         }
       });
       return ids;
     }
-
     function openBookingModalById(bookingId) {
       const b = state.bookings.find(x => String(x.id) === String(bookingId));
       if (!b) return;
