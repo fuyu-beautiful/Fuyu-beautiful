@@ -910,31 +910,74 @@
             </div>
           </div>
 
-          <!-- 主 KPI：更緊 -->
-          <div class="grid grid-cols-3 gap-1.5">
-            <div class="px-2.5 py-2 rounded-xl bg-emerald-50 border border-emerald-100">
-              <div id="finRevLabel" class="text-[10px] font-bold text-emerald-800">實收</div>
-              <div id="finMonthRevenue" class="text-sm sm:text-base font-extrabold text-emerald-700 mt-0.5 tabular-nums leading-none">$0</div>
+          <!-- 主 KPI：現金流與套票銷售分開，避免儲值扣抵被誤判為 0 營收 -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+            <div class="px-3 py-2.5 rounded-2xl bg-gradient-to-br from-emerald-50 to-white border border-emerald-100">
+              <div id="finRevLabel" class="text-[10px] font-bold text-emerald-800">本期實收</div>
+              <div id="finMonthRevenue" class="text-lg sm:text-xl font-extrabold text-emerald-700 mt-1 tabular-nums leading-none">$0</div>
+              <div class="text-[10px] text-emerald-700/70 mt-1">現金＋轉帳－退款</div>
             </div>
-            <div class="px-2.5 py-2 rounded-xl bg-rose-50 border border-rose-100">
-              <div id="finExpLabel" class="text-[10px] font-bold text-rose-800">支出</div>
-              <div id="finMonthExpense" class="text-sm sm:text-base font-extrabold text-[#b42318] mt-0.5 tabular-nums leading-none">-$0</div>
+            <div class="px-3 py-2.5 rounded-2xl bg-gradient-to-br from-indigo-50 to-white border border-indigo-100">
+              <div class="text-[10px] font-bold text-indigo-800">套票銷售</div>
+              <div id="finPackageGross" class="text-lg sm:text-xl font-extrabold text-indigo-700 mt-1 tabular-nums leading-none">$0</div>
+              <div id="finPackageGrossSub" class="text-[10px] text-indigo-700/70 mt-1">現金 $0 · 儲值 $0</div>
             </div>
-            <div class="px-2.5 py-2 rounded-xl bg-[#faf7f4] border border-[#efe2d5]">
-              <div id="finNetLabel" class="text-[10px] font-bold text-[#8b7365]">結餘</div>
-              <div id="finMonthNet" class="text-sm sm:text-base font-extrabold text-[#3a2a22] mt-0.5 tabular-nums leading-none">$0</div>
+            <div class="px-3 py-2.5 rounded-2xl bg-gradient-to-br from-rose-50 to-white border border-rose-100">
+              <div id="finExpLabel" class="text-[10px] font-bold text-rose-800">本期支出</div>
+              <div id="finMonthExpense" class="text-lg sm:text-xl font-extrabold text-[#b42318] mt-1 tabular-nums leading-none">-$0</div>
+              <div class="text-[10px] text-rose-700/70 mt-1">營運支出合計</div>
+            </div>
+            <div class="px-3 py-2.5 rounded-2xl bg-gradient-to-br from-[#faf7f4] to-white border border-[#efe2d5]">
+              <div id="finNetLabel" class="text-[10px] font-bold text-[#8b7365]">現金結餘</div>
+              <div id="finMonthNet" class="text-lg sm:text-xl font-extrabold text-[#3a2a22] mt-1 tabular-nums leading-none">$0</div>
+              <div class="text-[10px] text-[#9b8577] mt-1">現金實收－支出・套票另計</div>
             </div>
           </div>
 
-          <!-- 次要指標：單列橫向，少佔高 -->
+          <!-- 營運脈搏：服務、儲值、套票、餘額 -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+            <div class="px-3 py-2 rounded-xl bg-[#fcfaf8] border border-[#efe5da]">
+              <div class="text-[10px] text-[#9b8577] font-bold">服務現金</div>
+              <strong id="finServiceCash" class="block text-sm text-emerald-700 tabular-nums mt-0.5">$0</strong>
+            </div>
+            <div class="px-3 py-2 rounded-xl bg-[#fcfaf8] border border-[#efe5da]">
+              <div class="text-[10px] text-[#9b8577] font-bold">儲值新增</div>
+              <strong id="finTopupCash" class="block text-sm text-sky-700 tabular-nums mt-0.5">$0</strong>
+            </div>
+            <div class="px-3 py-2 rounded-xl bg-[#fcfaf8] border border-[#efe5da]">
+              <div class="text-[10px] text-[#9b8577] font-bold"><span id="finPackageLabel">套票實收</span></div>
+              <strong id="finMonthPackagePrepay" class="block text-sm text-indigo-700 tabular-nums mt-0.5">$0</strong>
+            </div>
+            <div class="px-3 py-2 rounded-xl bg-[#fcfaf8] border border-[#efe5da]">
+              <div class="text-[10px] text-[#9b8577] font-bold">儲值餘額</div>
+              <strong id="finTotalBalance" class="block text-sm text-[#8c5e43] tabular-nums mt-0.5">$0</strong>
+            </div>
+          </div>
+
+          <!-- 收入結構：一眼看出現金、套票、儲值的占比 -->
+          <div class="rounded-2xl border border-[#efe5da] bg-white p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-[11px] font-extrabold text-[#5c4638]">收入結構</div>
+              <div class="text-[10px] text-[#9b8577]">服務＋套票＋儲值</div>
+            </div>
+            <div class="h-2.5 rounded-full bg-[#f3ece5] overflow-hidden flex">
+              <div id="finRevenueBarService" class="h-full bg-emerald-500 transition-all" style="width:0%"></div>
+              <div id="finRevenueBarPackage" class="h-full bg-indigo-500 transition-all" style="width:0%"></div>
+              <div id="finRevenueBarTopup" class="h-full bg-sky-500 transition-all" style="width:0%"></div>
+            </div>
+            <div class="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-[#6a4f3f]">
+              <span><i class="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1"></i>服務 <strong id="finRevenueServicePct" class="tabular-nums">0%</strong></span>
+              <span><i class="inline-block w-2 h-2 rounded-full bg-indigo-500 mr-1"></i>套票 <strong id="finRevenuePackagePct" class="tabular-nums">0%</strong></span>
+              <span><i class="inline-block w-2 h-2 rounded-full bg-sky-500 mr-1"></i>儲值 <strong id="finRevenueTopupPct" class="tabular-nums">0%</strong></span>
+            </div>
+          </div>
+
+          <div id="finPackageSalesSummary" class="hidden rounded-2xl border border-indigo-100 bg-indigo-50/60 p-3 space-y-2"></div>
+
           <div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] px-0.5">
             <span class="text-[#6a4f3f]"><span id="finVisitsLabel" class="text-[#9b8577]">來客</span> <strong id="finPeriodVisits" class="tabular-nums text-sky-800">0</strong></span>
             <span class="text-[#c4b2a2]">·</span>
             <span class="text-[#6a4f3f]"><span class="text-[#9b8577]">客單</span> <strong id="finAvgTicket" class="tabular-nums">$0</strong></span>
-            <span class="text-[#c4b2a2]">·</span>
-            <span class="text-[#6a4f3f]"><span id="finPackageLabel" class="text-[#9b8577]">套票收</span> <strong id="finMonthPackagePrepay" class="tabular-nums text-indigo-800">$0</strong></span>
-            <span class="text-[#c4b2a2]">·</span>
-            <span class="text-[#6a4f3f]"><span class="text-[#9b8577]">儲值餘額</span> <strong id="finTotalBalance" class="tabular-nums text-[#8c5e43]">$0</strong></span>
           </div>
 
           <div class="rounded-xl border border-[#efe5da] bg-[#fcfaf8] overflow-hidden">
@@ -1004,6 +1047,7 @@
         </div>
 
         <div id="finSubPanel-packages" class="space-y-2.5 hidden">
+          <div id="packagesFinanceSummary" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
           <div id="packagesFinanceListContainer" class="space-y-2"></div>
         </div>
       </div>
@@ -1346,34 +1390,50 @@
 
   <!-- ==================== 彈窗 1：完成結算（支援套票扣堂 + 儲值不足補現金） ==================== -->
   <div id="settleModal" class="fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-3xl max-w-md w-full p-5 shadow-xl max-h-[92vh] overflow-y-auto">
-      <div class="flex items-center justify-between mb-3">
-        <div>
-          <h3 class="text-base font-extrabold text-[#33241d]">✨ 預約完成結算</h3>
-          <p id="st_bookingSummary" class="text-xs text-[#8b7365] mt-0.5">-</p>
+    <div class="bg-white rounded-[2rem] max-w-lg w-full shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="px-5 pt-5 pb-4 bg-gradient-to-br from-[#fbf7f2] via-white to-[#f4f7fb] border-b border-[#f0e5da]">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div id="st_customerInitial" class="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#8c5e43] to-[#b98b68] text-white flex items-center justify-center font-extrabold text-base shadow-sm shrink-0">客</div>
+            <div class="min-w-0">
+              <div class="text-[10px] font-extrabold tracking-[.16em] text-[#a27b64]">CHECKOUT</div>
+              <h3 class="text-lg font-extrabold text-[#33241d] leading-tight">完成結算</h3>
+              <p id="st_bookingSummary" class="text-[11px] text-[#8b7365] mt-0.5 truncate">-</p>
+            </div>
+          </div>
+          <button type="button" onclick="closeSettleModal()" aria-label="關閉結算" class="w-9 h-9 rounded-full bg-white/80 border border-[#e8dccf] text-[#8b7365] font-bold hover:bg-[#f7f1ea]">✕</button>
         </div>
-        <button type="button" onclick="closeSettleModal()" class="text-sm text-[#8b7365] font-bold">✕</button>
+        <div class="mt-3 flex flex-wrap items-center gap-1.5">
+          <span id="st_statusPill" class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-100 text-[10px] font-extrabold">待結算</span>
+          <span id="st_serviceText" class="px-2.5 py-1 rounded-full bg-white text-[#6a4f3f] border border-[#e8dccf] text-[10px] font-bold truncate max-w-full">未填項目</span>
+        </div>
       </div>
 
       <!-- 會員諮詢表紅旗提醒（結算時同步顯示） -->
-      <div id="st_riskAlertBox" class="hidden mb-3"></div>
+      <div id="st_riskAlertBox" class="hidden mx-5 mt-4"></div>
 
-      <form onsubmit="handleConfirmSettle(event)" class="space-y-3 text-xs">
+      <form onsubmit="handleConfirmSettle(event)" class="p-5 space-y-3.5 text-xs">
         <input type="hidden" id="st_bookingId" />
         <input type="hidden" id="st_basePrice" value="0" />
         <input type="hidden" id="st_couponPreApplied" value="0" />
 
+        <div class="grid grid-cols-2 gap-2">
+          <div class="p-3 rounded-2xl bg-[#faf6f2] border border-[#ece0d3]">
+            <div class="text-[10px] font-extrabold text-[#9b8577]">原定項目金額</div>
+            <div id="st_basePriceText" class="text-xl font-extrabold text-[#33241d] mt-1 tabular-nums">$0</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-white border border-[#e8dccf]">
+            <div class="text-[10px] font-extrabold text-[#9b8577]">預約時間</div>
+            <div id="st_timeText" class="text-sm font-extrabold text-[#4a382f] mt-1">-</div>
+          </div>
+        </div>
+
         <details class="rounded-2xl bg-[#faf6f2] border border-[#ece0d3] overflow-hidden">
-          <summary class="p-3 flex items-center justify-between gap-3 cursor-pointer list-none select-none">
-            <span class="flex items-center gap-2 text-[#6a4f3f] font-semibold">
-              <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-white border border-[#e5d5c7] text-[10px]">＋</span>
-              <span>原定項目金額</span>
-            </span>
-            <span id="st_basePriceText" class="text-sm font-extrabold text-[#33241d]">$0</span>
+          <summary class="px-3 py-2.5 flex items-center justify-between gap-3 cursor-pointer list-none select-none text-[#6a4f3f] font-semibold">
+            <span>查看本次預約項目</span><span class="text-[10px] text-[#9b8577]">展開 ▾</span>
           </summary>
           <div class="px-3 pb-3 pt-0 border-t border-[#ece0d3]">
-            <div class="text-[10px] font-extrabold text-[#9b8577] mb-1.5 pt-2">本次預約項目</div>
-            <div id="st_baseItemsText" class="text-[11px] text-[#4a382f] leading-relaxed">未填項目</div>
+            <div id="st_baseItemsText" class="text-[11px] text-[#4a382f] leading-relaxed pt-2">未填項目</div>
           </div>
         </details>
 
@@ -1385,13 +1445,19 @@
         </div>
 
         <div>
-          <label class="block font-bold text-[#4a382f] mb-1">付款方式 *</label>
-          <select id="st_payMethod" onchange="onSettlePayMethodChange()" class="w-full px-3 py-2.5 rounded-xl border border-[#decbb9] bg-white font-bold">
+          <label class="block font-bold text-[#4a382f] mb-1.5">付款方式 *</label>
+          <select id="st_payMethod" onchange="onSettlePayMethodChange()" class="hidden">
             <option value="現金">💵 現金</option>
             <option value="轉帳">🏦 轉帳</option>
             <option value="扣儲值金">💳 扣儲值金</option>
             <option value="三堂套票">🎫 套票(扣堂)</option>
           </select>
+          <div id="st_payMethodCards" class="grid grid-cols-2 gap-2">
+            <button type="button" data-pay-method="現金" onclick="setSettlePayMethod('現金')" class="st-pay-card p-2.5 rounded-2xl border text-left transition"><span class="block text-base">💵</span><span class="block font-extrabold mt-1">現金</span><span class="block text-[10px] text-[#9b8577]">現場收款</span></button>
+            <button type="button" data-pay-method="轉帳" onclick="setSettlePayMethod('轉帳')" class="st-pay-card p-2.5 rounded-2xl border text-left transition"><span class="block text-base">🏦</span><span class="block font-extrabold mt-1">轉帳</span><span class="block text-[10px] text-[#9b8577]">匯款入帳</span></button>
+            <button type="button" data-pay-method="扣儲值金" onclick="setSettlePayMethod('扣儲值金')" class="st-pay-card p-2.5 rounded-2xl border text-left transition"><span class="block text-base">💳</span><span class="block font-extrabold mt-1">扣儲值金</span><span class="block text-[10px] text-[#9b8577]">會員餘額</span></button>
+            <button type="button" data-pay-method="三堂套票" onclick="setSettlePayMethod('三堂套票')" class="st-pay-card p-2.5 rounded-2xl border text-left transition"><span class="block text-base">🎫</span><span class="block font-extrabold mt-1">套票扣堂</span><span class="block text-[10px] text-[#9b8577]">每次扣 1 堂</span></button>
+          </div>
           <p id="st_memberBalanceHint" class="hidden text-[11px] font-bold mt-1.5"></p>
         </div>
 
@@ -1407,19 +1473,22 @@
         </div>
 
         <!-- 三堂套票選擇器 + 歷史同類消費備註 -->
-        <div id="st_packageSelectBox" class="hidden p-3 rounded-2xl bg-[#f7f2ec] border border-[#e3d3c3] space-y-2">
+        <div id="st_packageSelectBox" class="hidden p-3.5 rounded-2xl bg-[#f7f2ec] border border-[#e3d3c3] space-y-2.5">
           <div class="flex items-center justify-between">
             <label class="font-extrabold text-[#33241d]">🎫 選擇核銷套票方案 *</label>
             <button type="button" onclick="openQuickPackageFromSettle()" class="text-[11px] font-bold text-[#8c5e43] underline">+ 新增套票</button>
           </div>
-          <select id="st_packageId" multiple size="4" onchange="onSettlePackageChange()" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white font-bold text-[#33241d]"></select><p class="text-[11px] text-[#8b7365]">可按住 Ctrl／⌘ 多選；每張套票各扣 1 堂。</p>
-          <p id="st_packagePaymentWarning" class="hidden text-[11px] font-bold text-amber-800">目前付款方式不是套票核銷。已保留選擇；請切回「三堂套票」核銷，或在上方取消選取後再以現金／轉帳結帳。</p>
+          <select id="st_packageId" multiple class="hidden"></select>
+          <div id="st_packageList" class="space-y-2"></div>
+          <p class="text-[11px] text-[#8b7365]">點選卡片即可核銷；每張套票各扣 1 堂。</p>
+          <p id="st_packagePaymentWarning" class="hidden rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-2 text-[11px] font-bold text-amber-900"></p>
           <div id="st_packageHistoryHint" class="text-[11px] text-[#6a4f3f] leading-relaxed"></div>
         </div>
 
         <div>
-          <label class="block font-bold text-[#4a382f] mb-1">實收結算金額 ($) *</label>
+          <label id="st_finalPriceLabel" class="block font-bold text-[#4a382f] mb-1">實收結算金額 ($) *</label>
           <input type="number" id="st_finalPrice" required min="0" oninput="onSettlePayMethodChange()" class="w-full px-3 py-2.5 rounded-xl border border-[#decbb9] bg-white text-base font-extrabold text-[#8c5e43]" />
+          <p id="st_finalPriceHint" class="text-[10px] text-[#8b7365] mt-1">現金／轉帳會以此金額入帳；套票核銷不收現金。</p>
         </div>
 
         <div>
@@ -1427,9 +1496,11 @@
           <input type="text" id="st_note" placeholder="例如：現場加購保養品" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white" />
         </div>
 
-        <div class="flex justify-end gap-2 pt-2 border-t border-[#f1e7dc]">
+        <div id="st_summaryBox" class="rounded-2xl bg-gradient-to-br from-[#fbf7f2] to-[#f5f0ea] border border-[#e8dccf] p-3.5 space-y-1.5"></div>
+
+        <div class="flex justify-end gap-2 pt-1">
           <button type="button" onclick="closeSettleModal()" class="px-4 py-2 rounded-xl bg-[#f3ece5] text-[#6b5344] font-bold">取消</button>
-          <button type="submit" id="st_submitBtn" class="px-5 py-2 rounded-xl font-extrabold btn-primary shadow">確認完成結算</button>
+          <button type="submit" id="st_submitBtn" class="px-5 py-2.5 rounded-xl font-extrabold btn-primary shadow">確認完成結算</button>
         </div>
       </form>
     </div>
@@ -1768,7 +1839,8 @@
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block font-bold text-[#4a382f] mb-1">實收金額</label>
-              <input type="number" id="pkg_paidAmount" min="0" value="1200" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white font-bold" />
+              <input type="number" id="pkg_paidAmount" min="0" value="1200" oninput="validatePackagePaidAmount()" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white font-bold" />
+              <p id="pkg_paidAmountHint" class="text-[10px] text-[#8b7365] mt-1">可低於售價（折扣），但不可超過售價。</p>
             </div>
             <div>
               <label class="block font-bold text-[#4a382f] mb-1">收款方式</label>
@@ -2732,7 +2804,8 @@
       if (snap.dataVersion) {
         const incomingVersion = String(snap.dataVersion);
         const priorVersion = String(state.dataVersion || "");
-        if (priorVersion && incomingVersion !== priorVersion) {
+        // 首次載入或版本不同時都要丟棄期間報表，避免新增套票後仍沿用舊營收。
+        if (!priorVersion || incomingVersion !== priorVersion) {
           state.financeReport = null;
           state.financeReportKey = "";
           state.financeReportPromise = null;
@@ -3624,6 +3697,22 @@
       return { pkgParts, addOnParts, parts };
     }
 
+    // 僅在服務文字明確同時包含套票項目與其他項目時，才將預約金額視為套票外加購費。
+    // 舊資料只有一個服務名稱時採保守原則：視為套票已涵蓋，不因歷史標價而誤收一次。
+    function bookingHasPackageAddOns(booking) {
+      const b = booking || {};
+      const packageIds = String(b.usedPackageId || "").split(",").map(x => x.trim()).filter(Boolean);
+      if (!packageIds.length) return false;
+      const parts = splitServiceItems(b.service || "");
+      if (parts.length < 2) return false;
+      const packages = packageIds.map(id => (state.packages || []).find(p => String(p.id) === id)).filter(Boolean);
+      const isPackagePart = part => isPackageServicePart(part) || packages.some(p => {
+        const name = String(p.name || "").trim();
+        return name && String(part || "").indexOf(name) !== -1;
+      });
+      return parts.some(isPackagePart) && parts.some(part => !isPackagePart(part));
+    }
+
     function renderServiceItemsHtml(service, mode) {
       const items = splitServiceItems(service);
       if (!items.length) {
@@ -4050,12 +4139,28 @@
       const b = state.bookings.find(x => String(x.id) === String(bookingId));
       if (!b) return;
 
-      const basePrice = safeMoney(b.finalPrice || b.originalPrice, 0);
+      const rawBasePrice = safeMoney(b.finalPrice !== undefined && b.finalPrice !== null ? b.finalPrice : b.originalPrice, 0);
+      const hasUsedPackages = String(b.usedPackageId || "").split(",").map(x => x.trim()).filter(Boolean).length > 0;
+      const hasPackageAddOns = bookingHasPackageAddOns(b);
+      // 相容舊資料：單一套票服務即使保留舊標價也不可再次收款。
+      const basePrice = hasUsedPackages && !hasPackageAddOns ? 0 : rawBasePrice;
       document.getElementById("st_bookingId").value = b.id;
       document.getElementById("st_basePrice").value = basePrice;
       document.getElementById("st_couponPreApplied").value = String(b.usedCouponId || "");
       document.getElementById("st_basePriceText").textContent = `$${basePrice.toLocaleString()}`;
       document.getElementById("st_bookingSummary").textContent = `${b.date} ${b.startTime} · ${b.customerName}（${b.service || "未指定項目"}）`;
+      const initialEl = document.getElementById("st_customerInitial");
+      if (initialEl) initialEl.textContent = String(b.customerName || "客").trim().slice(0, 1) || "客";
+      const timeEl = document.getElementById("st_timeText");
+      if (timeEl) timeEl.textContent = `${String(b.startTime || "").slice(0, 5)}${b.endTime ? `–${String(b.endTime).slice(0, 5)}` : ""}`;
+      const serviceEl = document.getElementById("st_serviceText");
+      if (serviceEl) serviceEl.textContent = b.service || "未指定項目";
+      const statusEl = document.getElementById("st_statusPill");
+      if (statusEl) {
+        const isArrived = String(b.status || "").trim() === "已報到";
+        statusEl.textContent = isArrived ? "已報到 · 待結算" : "待結算";
+        statusEl.className = `px-2.5 py-1 rounded-full border text-[10px] font-extrabold ${isArrived ? "bg-sky-50 text-sky-800 border-sky-100" : "bg-emerald-50 text-emerald-800 border-emerald-100"}`;
+      }
       document.getElementById("st_finalPrice").value = basePrice;
       // 結算備註是本次結帳的新紀錄，不沿用預約備註，讓店家自行填寫。
       document.getElementById("st_note").value = "";
@@ -4085,9 +4190,16 @@
         riskBox.innerHTML = "";
       }
 
-      const hasUsedPackages = String(b.usedPackageId || "").split(",").map(x => x.trim()).filter(Boolean).length > 0;
-      // 預約已選套票時優先以套票核銷開啟，避免「現金」預設值將預選項目隱藏或清除。
-      const defaultPay = hasUsedPackages ? "三堂套票" : (["現金", "轉帳", "扣儲值金", "三堂套票"].indexOf(b.payMethod) !== -1 ? b.payMethod : "現金");
+      const hasPackageAddOnCharge = hasUsedPackages && basePrice > 0;
+      // 套票是既有預付權益，只扣堂；有加選費用時預設以預約付款方式收取（失效／舊值則用現金）。
+      const rawSavedPay = String(b.payMethod || "");
+      const savedPay = rawSavedPay.indexOf("轉帳") !== -1 ? "轉帳"
+        : rawSavedPay.indexOf("扣儲值金") !== -1 ? "扣儲值金"
+        : rawSavedPay.indexOf("現金") !== -1 ? "現金"
+        : rawSavedPay === "三堂套票" ? "三堂套票" : "現金";
+      const defaultPay = hasUsedPackages
+        ? (hasPackageAddOnCharge ? (savedPay === "三堂套票" ? "現金" : savedPay) : "三堂套票")
+        : savedPay;
       document.getElementById("st_payMethod").value = defaultPay;
 
       const coupSel = document.getElementById("st_couponId");
@@ -4121,6 +4233,8 @@
         pkgSel.innerHTML = `<option value="">⚠️ 此會員目前無可用套票（請點右上方新增）</option>`;
       }
 
+      syncSettlePackageCards();
+      syncSettlePayMethodCards();
       onSettleCouponChange();
       onSettlePayMethodChange();
       document.getElementById("settleModal").classList.remove("hidden");
@@ -4128,6 +4242,123 @@
 
     function closeSettleModal() {
       document.getElementById("settleModal").classList.add("hidden");
+    }
+
+    function getSettleSelectedPackageIds() {
+      const sel = document.getElementById("st_packageId");
+      return sel ? Array.from(sel.selectedOptions).map(o => String(o.value || "")).filter(Boolean) : [];
+    }
+
+    function syncSettlePackageCards() {
+      const box = document.getElementById("st_packageList");
+      const sel = document.getElementById("st_packageId");
+      if (!box || !sel) return;
+      const selected = new Set(getSettleSelectedPackageIds());
+      const options = Array.from(sel.options).filter(o => String(o.value || "").trim());
+      if (!options.length) {
+        box.innerHTML = `<div class="p-3 rounded-xl bg-white/80 border border-dashed border-[#d9c7b6] text-[11px] text-[#8b7365]">此會員目前沒有可用套票。可點右上角「+ 新增套票」建立後再回來核銷。</div>`;
+        return;
+      }
+      box.innerHTML = options.map(o => {
+        const p = (state.packages || []).find(x => String(x.id) === String(o.value)) || {};
+        const checked = selected.has(String(o.value));
+        const rem = safeNumber(p.remainingSessions, 0);
+        const total = safeNumber(p.totalSessions, 3);
+        return `<label class="block cursor-pointer rounded-2xl border p-3 transition ${checked ? "bg-white border-indigo-400 ring-2 ring-indigo-100 shadow-sm" : "bg-white/70 border-[#e3d3c3] hover:border-indigo-200"}">
+          <input type="checkbox" class="sr-only" ${checked ? "checked" : ""} onchange="toggleSettlePackage('${escJs(o.value)}', this.checked)" />
+          <span class="flex items-center gap-3">
+            <span class="w-6 h-6 rounded-lg border flex items-center justify-center text-xs font-extrabold shrink-0 ${checked ? "bg-indigo-600 border-indigo-600 text-white" : "bg-white border-[#d9c7b6] text-transparent"}">✓</span>
+            <span class="min-w-0 flex-1">
+              <span class="block font-extrabold text-[#33241d] truncate">${esc(p.name || o.textContent || "套票")}</span>
+              <span class="block text-[10px] text-[#8b7365] mt-0.5">剩餘 ${rem}/${total} 堂${p.expiresDate ? ` · 效期 ${esc(p.expiresDate)}` : " · 無期限"}</span>
+            </span>
+            <span class="shrink-0 px-2 py-1 rounded-full text-[10px] font-extrabold ${checked ? "bg-indigo-50 text-indigo-800" : "bg-[#f3ece5] text-[#8b7365]"}">${checked ? "核銷 1 堂" : "可選"}</span>
+          </span>
+        </label>`;
+      }).join("");
+    }
+
+    function toggleSettlePackage(packageId, checked) {
+      const sel = document.getElementById("st_packageId");
+      if (!sel) return;
+      Array.from(sel.options).forEach(o => {
+        if (String(o.value) === String(packageId)) o.selected = !!checked;
+      });
+      syncSettlePackageCards();
+      onSettlePackageChange();
+    }
+
+    function clearSettlePackages() {
+      const sel = document.getElementById("st_packageId");
+      if (!sel) return;
+      Array.from(sel.options).forEach(o => { o.selected = false; });
+      syncSettlePackageCards();
+      onSettlePayMethodChange();
+      showToast("已取消套票選取，本次不會扣堂");
+    }
+
+    function setSettlePayMethod(method) {
+      const sel = document.getElementById("st_payMethod");
+      if (!sel) return;
+      sel.value = method;
+      syncSettlePayMethodCards();
+      onSettlePayMethodChange();
+    }
+
+    function syncSettlePayMethodCards() {
+      const sel = document.getElementById("st_payMethod");
+      const method = sel ? String(sel.value || "") : "";
+      document.querySelectorAll("#st_payMethodCards .st-pay-card").forEach(btn => {
+        const active = String(btn.getAttribute("data-pay-method") || "") === method;
+        btn.className = `st-pay-card p-2.5 rounded-2xl border text-left transition ${active
+          ? "bg-[#8c5e43] text-white border-[#8c5e43] shadow-sm"
+          : "bg-white text-[#4a382f] border-[#e0d2c3] hover:bg-[#faf6f2]"}`;
+      });
+    }
+
+    function updateSettleSummary() {
+      const box = document.getElementById("st_summaryBox");
+      if (!box) return;
+      const base = safeMoney(document.getElementById("st_basePrice").value, 0);
+      const finalPrice = safeMoney(document.getElementById("st_finalPrice").value, 0);
+      const method = String((document.getElementById("st_payMethod") || {}).value || "");
+      const packageIds = getSettleSelectedPackageIds();
+      const discount = Math.max(0, base - finalPrice);
+      const cust = (() => {
+        const bkId = document.getElementById("st_bookingId").value;
+        const booking = state.bookings.find(x => String(x.id) === String(bkId));
+        return booking && booking.customerId ? state.customers.find(c => String(c.id) === String(booking.customerId)) : null;
+      })();
+      const balance = cust ? safeNumber(cust.balance, 0) : 0;
+      const splitCashFallback = !!(document.getElementById("st_splitCashFallback") || {}).checked;
+      let cashCollected = 0;
+      let storedDeducted = 0;
+      if (method === "現金" || method === "轉帳") cashCollected = finalPrice;
+      if (method === "扣儲值金") {
+        storedDeducted = Math.min(finalPrice, Math.max(0, balance));
+        cashCollected = splitCashFallback ? Math.max(0, finalPrice - storedDeducted) : 0;
+      }
+      const hasPackageAddonCharge = packageIds.length > 0 && finalPrice > 0;
+      const rows = [];
+      rows.push(`<div class="flex items-center justify-between gap-2"><span class="text-[#8b7365]">原定項目金額</span><span class="font-extrabold tabular-nums">$${base.toLocaleString()}</span></div>`);
+      if (discount > 0) rows.push(`<div class="flex items-center justify-between gap-2 text-emerald-700"><span>優惠折抵</span><span class="font-extrabold tabular-nums">-$${discount.toLocaleString()}</span></div>`);
+      rows.push(`<div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[#e8dccf]"><span class="font-extrabold text-[#33241d]">${hasPackageAddonCharge ? "套票外加選金額" : "本次結算金額"}</span><span class="text-lg font-extrabold text-[#8c5e43] tabular-nums">$${finalPrice.toLocaleString()}</span></div>`);
+      rows.push(`<div class="flex items-center justify-between gap-2"><span class="text-[#8b7365]">${hasPackageAddonCharge ? "加選項目實收" : "現金／轉帳實收"}</span><span class="font-extrabold text-emerald-700 tabular-nums">$${cashCollected.toLocaleString()}</span></div>`);
+      if (storedDeducted > 0) rows.push(`<div class="flex items-center justify-between gap-2"><span class="text-[#8b7365]">儲值金扣抵</span><span class="font-extrabold text-sky-700 tabular-nums">-$${storedDeducted.toLocaleString()}</span></div>`);
+      rows.push(`<div class="flex items-center justify-between gap-2"><span class="text-[#8b7365]">付款方式</span><span class="px-2 py-0.5 rounded-full bg-white border border-[#e0d2c3] font-extrabold text-[#4a382f]">${esc(method || "未選擇")}</span></div>`);
+      if (packageIds.length) {
+        const after = packageIds.map(id => {
+          const p = (state.packages || []).find(x => String(x.id) === String(id));
+          return p ? `${p.name || "套票"} 餘 ${Math.max(0, safeNumber(p.remainingSessions, 0) - 1)} 堂` : "套票";
+        }).join("、");
+        rows.push(`<div class="flex items-start justify-between gap-2"><span class="text-[#8b7365]">既有套票</span><span class="text-right font-extrabold text-indigo-800">本次只扣堂、不重複收套票費<br>${packageIds.length} 張 · 各 1 堂 · ${esc(after)}</span></div>`);
+      }
+      if (method === "三堂套票" && !packageIds.length) {
+        rows.push(`<div class="rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-2 text-[11px] font-bold text-amber-900">尚未選擇套票；送出前請先勾選上方套票卡片。</div>`);
+      } else if (method === "三堂套票" && packageIds.length && finalPrice > 0) {
+        rows.push(`<div class="rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-2 text-[11px] font-bold text-amber-900">本次有套票外加選金額 $${finalPrice.toLocaleString()}；請改選現金、轉帳或扣儲值金收取加選費用。</div>`);
+      }
+      box.innerHTML = rows.join("");
     }
 
     function onSettleCouponChange() {
@@ -4151,6 +4382,7 @@
       const hintBox = document.getElementById("st_packageHistoryHint");
       if (!b || !b.customerId) {
         hintBox.textContent = "";
+        updateSettleSummary();
         return;
       }
       const pastPkgBookings = state.bookings.filter(x =>
@@ -4173,6 +4405,7 @@
         lines.push(`🕒 最近消費：${pastSameService.map(x => `${x.date} ${x.service}`).join("、")}`);
       }
       hintBox.innerHTML = lines.map(l => `<div>${esc(l)}</div>`).join("");
+      updateSettleSummary();
     }
 
     function openQuickPackageFromSettle() {
@@ -4190,6 +4423,8 @@
       const splitBreakdown = document.getElementById("st_splitCashBreakdown");
       const pkgBox = document.getElementById("st_packageSelectBox");
       const pkgWarning = document.getElementById("st_packagePaymentWarning");
+      const priceLabel = document.getElementById("st_finalPriceLabel");
+      const priceHint = document.getElementById("st_finalPriceHint");
 
       const bkId = document.getElementById("st_bookingId").value;
       const b = state.bookings.find(x => String(x.id) === String(bkId));
@@ -4198,9 +4433,38 @@
 
       const pkgSel = document.getElementById("st_packageId");
       const hasSelectedPackage = !!(pkgSel && Array.from(pkgSel.selectedOptions).some(o => !!o.value));
-      // 保留使用者選擇；切到現金／轉帳時仍顯示選擇器，讓使用者能明確取消或切回套票。
+      if (priceLabel && priceHint) {
+        if (hasSelectedPackage && method !== "三堂套票") {
+          priceLabel.textContent = "套票外加選項目實收金額 ($) *";
+          priceHint.textContent = "既有套票只扣堂、不再收套票費；此金額僅為套票外加選項目費用。";
+        } else if (method === "三堂套票" && hasSelectedPackage && finalPrice > 0) {
+          priceLabel.textContent = "套票外加選項目金額 ($) *";
+          priceHint.textContent = "此預約有套票外的加選金額；請改選現金、轉帳或扣儲值金收款，套票仍只扣堂。";
+        } else if (method === "三堂套票") {
+          priceLabel.textContent = "本次套票服務標價 ($) *";
+          priceHint.textContent = "既有套票只扣 1 堂，不再收取套票費用；若有加選服務，請另選付款方式。";
+        } else if (method === "扣儲值金") {
+          priceLabel.textContent = `${hasSelectedPackage ? "加選項目" : "本次結算"}金額（扣儲值）*`;
+          priceHint.textContent = splitChk && splitChk.checked
+            ? `先扣儲值餘額，不足額以現金補收；${hasSelectedPackage ? "套票另只扣堂" : "結算後會顯示實際扣抵與補現金"}。`
+            : `將從會員儲值餘額扣除此金額；不足時可勾選下方補現金。${hasSelectedPackage ? "套票只扣堂，不重複收費。" : ""}`;
+        } else {
+          priceLabel.textContent = `${hasSelectedPackage ? "加選項目實收" : "實收結算"}金額 ($) *`;
+          priceHint.textContent = `${method || "現金"}會以此金額入帳；既有套票只扣堂、不重複收套票費。`;
+        }
+      }
+      // 套票扣堂與加選項目的付款方式分開；只要有套票選取，就持續顯示套票明細。
       pkgBox.classList.toggle("hidden", method !== "三堂套票" && !hasSelectedPackage);
-      if (pkgWarning) pkgWarning.classList.toggle("hidden", method === "三堂套票" || !hasSelectedPackage);
+      if (pkgWarning) {
+        const missingPackage = method === "三堂套票" && !hasSelectedPackage;
+        const unpaidAddon = method === "三堂套票" && hasSelectedPackage && finalPrice > 0;
+        pkgWarning.textContent = missingPackage
+          ? "已選「套票扣堂」付款方式，請至少選取一張可用套票。若沒有套票要核銷，請改選現金、轉帳或扣儲值金。"
+          : unpaidAddon
+            ? `本次有套票外加選金額 $${finalPrice.toLocaleString()}；請改選現金、轉帳或扣儲值金收款，套票只扣堂。`
+            : "";
+        pkgWarning.classList.toggle("hidden", !missingPackage && !unpaidAddon);
+      }
       if (method === "三堂套票") {
         onSettlePackageChange();
       }
@@ -4234,6 +4498,8 @@
         splitBox.classList.add("hidden");
         splitChk.checked = false;
       }
+      syncSettlePayMethodCards();
+      updateSettleSummary();
     }
 
     async function handleConfirmSettle(e) {
@@ -4263,14 +4529,16 @@
         if (!cust) return showToast("非會員散客無法使用三堂套票", true);
         if (!packageId) return showToast("請先選擇或新增三堂套票方案", true);
       }
-      if (packageId && method !== "三堂套票") {
-        return showToast("目前不支援同一筆預約同時核銷套票並收取現金／轉帳；請改用單一付款方式，避免重複收款。", true);
+      if (packageId && method === "三堂套票" && finalPrice > 0) {
+        return showToast("本次有套票外的加選金額，請改選現金、轉帳或扣儲值金收取加選費用；套票只扣堂。", true);
       }
       if (confirmCashWithoutPackage && !confirm("這筆預約已指定套票或服務名稱含「套票」，但目前未選擇核銷套票。\n\n若繼續，將依目前所選付款方式結算且不扣套票堂數。確定要繼續嗎？")) return;
       const settleSummary = [
         b ? `${b.customerName}｜${b.date} ${b.startTime}` : "",
-        method === "三堂套票" ? `服務標價 $${finalPrice.toLocaleString()}（套票核銷，本次現金／轉帳／儲值實收 $0）` : `實收 $${finalPrice.toLocaleString()}`,
-        `付款：${method}${packageId ? `（核銷 ${packageId.split(",").filter(Boolean).length} 張套票、各1堂）` : ""}`
+        packageId
+          ? `既有套票核銷 ${packageId.split(",").filter(Boolean).length} 張、各扣 1 堂，不收套票費${finalPrice > 0 ? `；加選項目 $${finalPrice.toLocaleString()}` : ""}`
+          : `本次結算金額 $${finalPrice.toLocaleString()}`,
+        `付款方式：${method}${packageId && finalPrice > 0 ? `（收取加選項目費 $${finalPrice.toLocaleString()}）` : method === "三堂套票" ? "（只扣套票堂數，不收款）" : ""}`
       ].filter(Boolean).join("\n");
       if (!confirm(`請再次確認完成結算：\n\n${settleSummary}\n\n確定後將入帳／扣堂，預約標記為已完成。`)) return;
 
@@ -4941,6 +5209,11 @@
 
       const pkgIds = getSelectedBookingPackageIds();
       const pkgs = pkgIds.map(id => (state.packages || []).find(x => String(x.id) === String(id))).filter(Boolean);
+      const bookingPayEl = document.getElementById("bk_payMethod");
+      if (pkgIds.length && selectedItems.length && bookingPayEl && bookingPayEl.value === "三堂套票") {
+        // 套票負責扣堂；已有加選項目時付款方式改為收取加選費，避免把加選金額當成套票免費。
+        bookingPayEl.value = "現金";
+      }
       const pkgDur = pkgs.reduce((sum, pkg) => sum + getPackageDurationMinutes(pkg), 0);
       const pkgLabel = pkgs.map(pkg => `${pkg.name}（套票扣1堂）`).join(" + ");
 
@@ -5150,7 +5423,10 @@
       const pkgIdVal = currentPkgId || (prevBooking && prevStatus === "已完成" ? String(prevBooking.usedPackageId || "") : "");
       // 編輯時只修改預估金額；已完成預約改回未完成則由後端先退回原結算資料。
       let finalPrice = safeMoney(document.getElementById("bk_finalPrice").value, 0);
-      if (!prevBooking && payMethod === "三堂套票") finalPrice = 0;
+      if (!prevBooking && pkgIdVal && payMethod === "三堂套票" && finalPrice > 0) {
+        showToast("此預約有套票外的加選金額，請將付款方式改為現金、轉帳或扣儲值金；套票只扣堂，不重複收費。", true);
+        return;
+      }
 
       // 套票剩餘堂數檢查
       if (pkgIdVal && !prevBooking) {
@@ -6125,6 +6401,20 @@
       if (!paidCb || paidCb.checked) {
         paidAmt.value = safeNumber(priceEl.value, 0);
       }
+      validatePackagePaidAmount();
+    }
+
+    function validatePackagePaidAmount() {
+      const hint = document.getElementById("pkg_paidAmountHint");
+      const price = safeNumber((document.getElementById("pkg_price") || {}).value, 0);
+      const paid = safeNumber((document.getElementById("pkg_paidAmount") || {}).value, 0);
+      if (!hint) return paid > price;
+      const over = paid > price;
+      hint.textContent = over
+        ? `⚠️ 實收 $${paid.toLocaleString()} 超過售價 $${price.toLocaleString()}，請調低實收或修改售價。`
+        : "可低於售價（折扣），但不可超過售價。";
+      hint.className = `text-[10px] mt-1 ${over ? "text-rose-700 font-bold" : "text-[#8b7365]"}`;
+      return over;
     }
 
     function onPackagePaidToggle() {
@@ -6226,8 +6516,12 @@
       const customerName = document.getElementById("pkg_customerName").value;
       const btn = document.getElementById("pkg_submitBtn");
       const paid = !!document.getElementById("pkg_paid").checked;
+      const price = safeNumber(document.getElementById("pkg_price").value, 0);
       const paidAmount = safeNumber(document.getElementById("pkg_paidAmount").value, 0);
       const payMethod = document.getElementById("pkg_payMethod").value || (paid ? "現金" : "未收款");
+      if (paid && paidAmount > price) {
+        return showToast(`套票實收 $${paidAmount.toLocaleString()} 不可超過售價 $${price.toLocaleString()}，請確認是否誤填`, true);
+      }
       const rawNote = document.getElementById("pkg_note").value.trim();
       const payTag = paid
         ? `已收款｜實收$${paidAmount}｜收款方式：${payMethod}`
@@ -6248,7 +6542,7 @@
             name: (document.getElementById("pkg_name").value || "").trim(),
             totalSessions: safeNumber(document.getElementById("pkg_totalSessions").value, 3),
             usedSessions: safeNumber(document.getElementById("pkg_usedSessions").value, 0),
-            price: safeNumber(document.getElementById("pkg_price").value, 0),
+            price: price,
             expiresDate: document.getElementById("pkg_expiresDate").value || "",
             note,
             paid: paid,
@@ -7366,7 +7660,7 @@
       if (labels) labels.innerHTML = Array.from({length:12}, (_,i) => `<span>${i+1}月</span>`).join("");
       const summary = document.getElementById("dashboardSummaryList");
       if (summary) summary.innerHTML = [
-        ["服務產值", money(month.serviceRevenue)], ["儲值入帳", money(month.cashTopUp)], ["本月支出", money(month.expense)], ["平均客單", money(month.avgOrderValue)], ["不重複客戶", `${safeNumber(month.uniqueCustomers,0)} 位`]
+        ["服務產值", money(month.serviceRevenue)], ["套票銷售", money(month.packageSales)], ["儲值入帳", money(month.cashTopUp)], ["本月支出", money(month.expense)], ["平均客單", money(month.avgOrderValue)], ["不重複客戶", `${safeNumber(month.uniqueCustomers,0)} 位`]
       ].map(x => `<div class="flex items-center justify-between gap-2 border-b border-[#f0e5da] pb-2"><span class="text-[11px] text-[#8d7971]">${x[0]}</span><strong class="text-sm text-[#594747] tabular-nums">${x[1]}</strong></div>`).join("");
       const table = document.getElementById("dashboardMonthlyTable");
       if (table) table.innerHTML = `<table class="w-full min-w-[620px] text-xs"><thead class="bg-[#f8f1ea] text-[#6f5b53]"><tr><th class="px-3 py-2 text-left">月份</th><th class="px-3 py-2 text-right">來客</th><th class="px-3 py-2 text-right">服務產值</th><th class="px-3 py-2 text-right">收入</th><th class="px-3 py-2 text-right">支出</th><th class="px-3 py-2 text-right">淨額</th></tr></thead><tbody>${rows.map(r => { const n=safeNumber(r.net,0); return `<tr class="border-t border-[#f1e7dc] hover:bg-[#fff8f5]"><td class="px-3 py-2 font-extrabold">${esc(r.monthLabel || r.ym || "—")}</td><td class="px-3 py-2 text-right tabular-nums">${safeNumber(r.visits,0)}（${safeNumber(r.uniqueCustomers,0)}客）</td><td class="px-3 py-2 text-right tabular-nums">${money(r.serviceRevenue)}</td><td class="px-3 py-2 text-right font-bold text-[#956767] tabular-nums">${money(r.income)}</td><td class="px-3 py-2 text-right tabular-nums">${money(r.expense)}</td><td class="px-3 py-2 text-right font-extrabold ${n>=0?"text-emerald-700":"text-rose-700"} tabular-nums">${n<0?"-":""}${money(Math.abs(n))}</td></tr>`; }).join("") || `<tr><td colspan="6" class="px-3 py-8 text-center text-[#8d7971]">尚無年度統計資料</td></tr>`}</tbody></table>`;
@@ -7442,10 +7736,26 @@
       });
       if (!list.length) {
         box.innerHTML = `<div class="text-center py-8 text-xs text-[#8b7365]">目前尚無套票紀錄</div>`;
+        const summaryEmpty = document.getElementById("packagesFinanceSummary");
+        if (summaryEmpty) summaryEmpty.innerHTML = "";
         return;
       }
       const active = list.filter(p => safeNumber(p.remainingSessions, 0) > 0);
       const done = list.filter(p => safeNumber(p.remainingSessions, 0) <= 0);
+      const summaryBox = document.getElementById("packagesFinanceSummary");
+      if (summaryBox) {
+        const totalSales = list.reduce((s, p) => s + Math.max(0, safeNumber(p.price, 0)), 0);
+        const paidSales = list.filter(p => /已收款|已付/.test(String(p.note || "")) && !/未收款/.test(String(p.note || "")))
+          .reduce((s, p) => s + Math.max(0, safeNumber(p.price, 0)), 0);
+        const remainingSessions = list.reduce((s, p) => s + Math.max(0, safeNumber(p.remainingSessions, 0)), 0);
+        const cell = (label, value, tone) => `<div class="px-3 py-2 rounded-xl bg-[#fcfaf8] border border-[#efe5da]"><div class="text-[10px] font-bold text-[#9b8577]">${label}</div><div class="text-sm font-extrabold ${tone} tabular-nums mt-0.5">${value}</div></div>`;
+        summaryBox.innerHTML = [
+          cell("套票銷售總額", `$${totalSales.toLocaleString()}`, "text-indigo-700"),
+          cell("已收款套票", `$${paidSales.toLocaleString()}`, "text-emerald-700"),
+          cell("使用中套票", `${active.length} 張`, "text-[#4a382f]"),
+          cell("剩餘總堂數", `${remainingSessions} 堂`, "text-sky-700")
+        ].join("");
+      }
       const renderCard = (p, exhausted) => {
         const rem = safeNumber(p.remainingSessions, 0);
         const total = safeNumber(p.totalSessions, 3);
@@ -7456,6 +7766,8 @@
           : /未收款/.test(paidNote)
           ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">未收款</span>`
           : "";
+        const paidAmtMatch = paidNote.match(/實收\$?(\d+)/);
+        const paidAmt = paidAmtMatch ? safeNumber(paidAmtMatch[1], 0) : null;
         const remBadge = exhausted
           ? `<span class="px-2 py-0.5 rounded-full bg-stone-200 text-stone-600 text-[10px] font-extrabold">已用完 0/${total}</span>`
           : `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 text-[10px] font-bold">剩 ${rem}/${total} 堂</span>`;
@@ -7474,7 +7786,8 @@
               <div class="mt-1 font-bold ${exhausted ? "text-stone-500 line-through decoration-stone-300" : "text-[#4a382f]"}">${esc(p.name || "套票")}</div>
               ${String(p.note||"").match(/分類：([^｜|]+)/)?`<div class="text-[10px] text-indigo-700 mt-0.5">分類：${esc(String(p.note).match(/分類：([^｜|]+)/)[1])}</div>`:""}
               <div class="text-[11px] text-[#8b7365] mt-0.5">
-                已用 ${used} 堂 · 總價 $${safeNumber(p.price, 0).toLocaleString()}
+                已用 ${used} 堂 · 售價 $${safeNumber(p.price, 0).toLocaleString()}
+                ${paidAmt !== null ? ` · 實收 $${paidAmt.toLocaleString()}` : ""}
                 ${p.expiresDate ? ` · 效期 ${esc(p.expiresDate)}` : ""}
                 ${p.createdAt ? ` · 建立 ${esc(p.createdAt)}` : ""}
               </div>
@@ -7650,17 +7963,20 @@
       const targetYm = document.getElementById("financeMonthPicker").value || formatTodayStr().slice(0, 7);
       const targetYear = (document.getElementById("financeYearPicker").value || targetYm.slice(0, 4));
       const periodPrefix = isYear ? targetYear : targetYm;
-      const rows = [["類型", "時間", "會員", "項目", "付款方式", "現金流（退款為負）", "儲值餘額增減", "備註"]];
+      const rows = [["類型", "時間", "會員", "項目", "付款方式", "現金流（退款為負）", "儲值餘額增減", "備註", "套票銷售額"]];
       (report.bookings || []).filter(b => isStrictCompletedStatus(b.status) && String(b.date || "").startsWith(periodPrefix)).forEach(b => {
         const cashFallback = getBookingCashIncomeA(b, csvTransactions);
-        rows.push(["完成預約", `${b.date || ""} ${b.startTime || ""}`, b.customerName || "", b.service || "", b.payMethod || "", String(cashFallback), "", b.note || ""]);
+        rows.push(["完成預約", `${b.date || ""} ${b.startTime || ""}`, b.customerName || "", b.service || "", b.payMethod || "", String(cashFallback), "", b.note || "", ""]);
       });
       csvTransactions.filter(t => String(t.time || "").startsWith(periodPrefix)).forEach(t => {
         const cashFlow = transactionCountsAsCashA(t, csvExpenses, matchedLegacyRefundTransactions) ? safeMoney(t.cashPaid, 0) : 0;
-        rows.push([t.type || "異動", t.time || "", t.customerName || "", "", t.paymentMethod || "未分類", String(cashFlow), String(safeMoney(t.pointsChange, 0)), t.note || ""]);
+        const pkgGross = t.type === "套票售出"
+          ? Math.max(0, safeMoney(t.cashPaid, 0)) + Math.max(0, -safeMoney(t.pointsChange, 0))
+          : 0;
+        rows.push([t.type || "異動", t.time || "", t.customerName || "", "", t.paymentMethod || "未分類", String(cashFlow), String(safeMoney(t.pointsChange, 0)), t.note || "", String(pkgGross)]);
       });
       csvExpenses.filter(ex => String(ex.date || "").startsWith(periodPrefix)).forEach(ex => {
-        rows.push(["營運支出", ex.date || "", "", ex.category || "", "", String(-Math.abs(safeMoney(ex.amount, 0))), "", ex.note || ""]);
+        rows.push(["營運支出", ex.date || "", "", ex.category || "", "", String(-Math.abs(safeMoney(ex.amount, 0))), "", ex.note || "", ""]);
       });
       const escCsv = (v) => {
         const s = String(v ?? "");
@@ -7761,16 +8077,73 @@
         .filter(t => String(t.time || "").startsWith(periodPrefix) && t.type === "儲值入帳")
         .reduce((s, t) => s + Math.max(0, safeNumber(t.cashPaid, 0)), 0);
 
-      const packageCashInPeriod = financeTransactions
+      // 套票銷售以「現金實收＋儲值扣抵」為總額；儲值扣抵不是現金流入，但仍是營收。
+      const packageSaleRows = financeTransactions
         .filter(t => String(t.time || "").startsWith(periodPrefix) && t.type === "套票售出")
-        .reduce((s, t) => s + Math.max(0, safeNumber(t.cashPaid, 0)), 0);
+        .sort((a, b) => String(b.time || "").localeCompare(String(a.time || "")));
+      const packageCashInPeriod = packageSaleRows.reduce((s, t) => s + Math.max(0, safeNumber(t.cashPaid, 0)), 0);
+      const packageStoredInPeriod = packageSaleRows.reduce((s, t) => s + Math.max(0, -safeNumber(t.pointsChange, 0)), 0);
+      const packageGrossInPeriod = packageCashInPeriod + packageStoredInPeriod;
+      const serviceReceiptCash = financeTransactions
+        .filter(t => String(t.time || "").startsWith(periodPrefix) && t.type === "服務收款")
+        .reduce((s, t) => s + safeNumber(t.cashPaid, 0), 0);
+      const serviceCashInPeriod = bookingCashA + serviceReceiptCash;
 
       // serviceRev 已是完整現金口 A（含預約當場收 + 儲值／套票／混合補現），勿再加總一次
       const totalPeriodIncome = serviceRev;
       const pkgPreEl = document.getElementById("finMonthPackagePrepay");
       if (pkgPreEl) pkgPreEl.textContent = `$${packageCashInPeriod.toLocaleString()}`;
       const pkgLabelEl = document.getElementById("finPackageLabel");
-      if (pkgLabelEl) pkgLabelEl.textContent = isYear ? `${targetYear}年套票收入` : "當月套票收入";
+      if (pkgLabelEl) pkgLabelEl.textContent = "套票實收";
+      const pkgGrossEl = document.getElementById("finPackageGross");
+      if (pkgGrossEl) pkgGrossEl.textContent = `$${packageGrossInPeriod.toLocaleString()}`;
+      const pkgGrossSubEl = document.getElementById("finPackageGrossSub");
+      if (pkgGrossSubEl) pkgGrossSubEl.textContent = `現金 $${packageCashInPeriod.toLocaleString()} · 儲值 $${packageStoredInPeriod.toLocaleString()}`;
+      const serviceCashEl = document.getElementById("finServiceCash");
+      if (serviceCashEl) serviceCashEl.textContent = `$${serviceCashInPeriod.toLocaleString()}`;
+      const topupCashEl = document.getElementById("finTopupCash");
+      if (topupCashEl) topupCashEl.textContent = `$${topupCashInPeriod.toLocaleString()}`;
+
+      // 收入結構：只顯示正向收入來源，退款已在實收中扣除。
+      const revenueBase = Math.max(1, serviceCashInPeriod + packageGrossInPeriod + topupCashInPeriod);
+      const servicePct = Math.round(Math.max(0, serviceCashInPeriod) / revenueBase * 100);
+      const packagePct = Math.round(Math.max(0, packageGrossInPeriod) / revenueBase * 100);
+      const topupPct = Math.max(0, 100 - servicePct - packagePct);
+      const setWidth = (id, pct) => { const el = document.getElementById(id); if (el) el.style.width = `${Math.max(0, Math.min(100, pct))}%`; };
+      setWidth("finRevenueBarService", servicePct);
+      setWidth("finRevenueBarPackage", packagePct);
+      setWidth("finRevenueBarTopup", topupPct);
+      const pctText = (id, pct) => { const el = document.getElementById(id); if (el) el.textContent = `${pct}%`; };
+      pctText("finRevenueServicePct", servicePct);
+      pctText("finRevenuePackagePct", packagePct);
+      pctText("finRevenueTopupPct", topupPct);
+
+      // 套票銷售摘要：讓新增套票後立即看到銷售金額與收款方式。
+      const pkgSalesBox = document.getElementById("finPackageSalesSummary");
+      if (pkgSalesBox) {
+        if (!packageSaleRows.length) {
+          pkgSalesBox.classList.add("hidden");
+          pkgSalesBox.innerHTML = "";
+        } else {
+          pkgSalesBox.classList.remove("hidden");
+          const recent = packageSaleRows.slice(0, 3).map(t => {
+            const cash = Math.max(0, safeNumber(t.cashPaid, 0));
+            const stored = Math.max(0, -safeNumber(t.pointsChange, 0));
+            return `<div class="flex items-center justify-between gap-2 text-[11px]">
+              <span class="min-w-0 truncate text-[#4a382f]"><strong>${esc(t.customerName || "會員")}</strong> · ${esc(t.note || "套票售出")}</span>
+              <span class="shrink-0 font-extrabold text-indigo-800 tabular-nums">$${(cash + stored).toLocaleString()}</span>
+            </div>`;
+          }).join("");
+          pkgSalesBox.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-[11px] font-extrabold text-indigo-900">🎫 套票銷售摘要</div>
+              <div class="text-[10px] font-bold text-indigo-700">共 ${packageSaleRows.length} 筆 · $${packageGrossInPeriod.toLocaleString()}</div>
+            </div>
+            <div class="space-y-1.5">${recent}</div>
+            <p class="text-[10px] text-indigo-700/70">總額含現金與儲值扣抵；下方付款拆分另列現金淨收。</p>
+          `;
+        }
+      }
 
       const periodExpenses = financeExpenses
         .filter(ex => String(ex.date || "").startsWith(periodPrefix))
@@ -7783,7 +8156,7 @@
       document.getElementById("finRevLabel").textContent = isYear ? `${targetYear}年實收` : "本期實收";
       document.getElementById("finVisitsLabel").textContent = isYear ? `${targetYear}年完成人次` : "當月完成人次";
       document.getElementById("finExpLabel").textContent = isYear ? `${targetYear}年支出` : "本期支出";
-      document.getElementById("finNetLabel").textContent = isYear ? `${targetYear}年結餘` : "本期結餘";
+      document.getElementById("finNetLabel").textContent = isYear ? `${targetYear}年現金結餘` : "現金結餘";
 
       document.getElementById("finMonthRevenue").textContent = `$${totalPeriodIncome.toLocaleString()}`;
       document.getElementById("finPeriodVisits").textContent = `${periodVisits.toLocaleString()} 人次`;
@@ -7836,6 +8209,7 @@
           pill("轉帳淨收", "$" + payAgg.transfer.toLocaleString(), ""),
           pill("其他收款", "$" + payAgg.other.toLocaleString(), ""),
           pill("儲值扣抵", "$" + payAgg.stored.toLocaleString(), ""),
+          pill("套票銷售", "$" + packageGrossInPeriod.toLocaleString(), "bg-indigo-50/70"),
           pill("套票淨核銷", payAgg.packageSessions + " 堂", ""),
           pill("現金／轉帳退款", "-$" + payAgg.refunds.toLocaleString(), "")
         ].join("");
@@ -7885,7 +8259,7 @@
         const yearSummaryEl = document.getElementById("finYearSummaryCards");
         if (yearSummaryEl) {
           yearSummaryEl.innerHTML = `
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px]">
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-[11px]">
               <div class="px-2.5 py-2 rounded-xl bg-emerald-50 border border-emerald-100">
                 <div class="text-[10px] text-emerald-800 font-bold">年收入</div>
                 <div class="text-sm font-extrabold text-emerald-900 tabular-nums">$${totalPeriodIncome.toLocaleString()}</div>
@@ -7901,6 +8275,10 @@
               <div class="px-2.5 py-2 rounded-xl bg-[#f8f1ea] border border-[#ead9c8]">
                 <div class="text-[10px] text-[#6a4f3f] font-bold">年淨額</div>
                 <div class="text-sm font-extrabold tabular-nums ${net>=0?"text-emerald-800":"text-rose-800"}">${net>=0?"$":"-$"}${Math.abs(net).toLocaleString()}</div>
+              </div>
+              <div class="px-2.5 py-2 rounded-xl bg-indigo-50 border border-indigo-100">
+                <div class="text-[10px] text-indigo-800 font-bold">年套票銷售</div>
+                <div class="text-sm font-extrabold text-indigo-900 tabular-nums">$${packageGrossInPeriod.toLocaleString()}</div>
               </div>
             </div>`;
         }
@@ -7919,6 +8297,9 @@
           const mExp = financeExpenses
             .filter(ex => String(ex.date || "").startsWith(ymKey))
             .reduce((s, ex) => s + safeNumber(ex.amount, 0), 0);
+          const mPackageSales = financeTransactions
+            .filter(t => String(t.time || "").startsWith(ymKey) && t.type === "套票售出")
+            .reduce((s, t) => s + Math.max(0, safeNumber(t.cashPaid, 0)) + Math.max(0, -safeNumber(t.pointsChange, 0)), 0);
           const mNet = mIncome - mExp;
 
           rowsHtml.push(`
@@ -7926,6 +8307,7 @@
               <td class="px-3 py-2 font-extrabold text-[#33241d] whitespace-nowrap">${m}月</td>
               <td class="px-3 py-2 text-right font-bold text-sky-700 tabular-nums whitespace-nowrap">${mVisits} 人次 <span class="text-[10px] text-[#8b7365]">(${mUnique}客)</span></td>
               <td class="px-3 py-2 text-right font-semibold text-[#5c4638] tabular-nums whitespace-nowrap">$${mServiceVal.toLocaleString()}</td>
+              <td class="px-3 py-2 text-right font-semibold text-indigo-700 tabular-nums whitespace-nowrap">$${mPackageSales.toLocaleString()}</td>
               <td class="px-3 py-2 text-right font-extrabold text-emerald-700 tabular-nums whitespace-nowrap">$${mIncome.toLocaleString()}</td>
               <td class="px-3 py-2 text-right font-bold text-[#b42318] tabular-nums whitespace-nowrap">-$${mExp.toLocaleString()}</td>
               <td class="px-3 py-2 text-right font-extrabold tabular-nums whitespace-nowrap ${mNet >= 0 ? "text-[#3a2a22]" : "text-[#b42318]"}">${mNet >= 0 ? "$" : "-$"}${Math.abs(mNet).toLocaleString()}</td>
@@ -7940,6 +8322,7 @@
                 <th class="px-3 py-2">月份</th>
                 <th class="px-3 py-2 text-right">來客</th>
                 <th class="px-3 py-2 text-right">服務產值</th>
+                <th class="px-3 py-2 text-right">套票銷售</th>
                 <th class="px-3 py-2 text-right">總收入</th>
                 <th class="px-3 py-2 text-right">支出</th>
                 <th class="px-3 py-2 text-right">淨額</th>
@@ -7996,11 +8379,17 @@
         });
       });
       pkgRows.forEach(t => {
+        const pkgCash = Math.max(0, safeMoney(t.cashPaid, 0));
+        const pkgStored = Math.max(0, -safeMoney(t.pointsChange, 0));
+        const pkgTotal = pkgCash + pkgStored;
+        const payDetail = pkgTotal > 0
+          ? `（現金 $${pkgCash.toLocaleString()}・儲值 $${pkgStored.toLocaleString()}）`
+          : "";
         allIncome.push({
           sortKey: String(t.time || ""),
           title: `${t.time || ""} · ${t.customerName || ""}`,
-          detail: `${t.note || "套票"} · ${t.paymentMethod || "未分類"}`,
-          amount: safeMoney(t.cashPaid, 0),
+          detail: `${t.note || "套票"} · ${t.paymentMethod || "未分類"}${payDetail}`,
+          amount: pkgTotal,
           tag: "套票收入"
         });
       });
