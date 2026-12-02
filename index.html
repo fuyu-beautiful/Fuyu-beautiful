@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>馥語美學｜預約與會員營運系統</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
@@ -236,7 +236,8 @@
       #customerDetailHeader .detail-top-actions button:not(:last-child) { font-size:0; width:2.25rem; padding:0; }
       #customerDetailHeader .detail-top-actions button:not(:last-child)::after { font-size:.85rem; }
       #customerDetailHeader .detail-top-actions button:first-child::after { content:'✎'; }
-      #customerDetailHeader .detail-top-actions button:last-child::after { content:'×'; }
+      #customerDetailHeader .detail-top-actions button:last-child { font-size:0; }
+      #customerDetailHeader .detail-top-actions button:last-child::after { content:'×'; font-size:.85rem; }
       #dayBookingsList .shadow-sm { box-shadow:0 3px 12px rgba(105,77,77,.06); }
     }
     .dashboard-chart { display:grid; grid-template-columns:repeat(12,minmax(1.7rem,1fr)); align-items:end; gap:.45rem; height:12rem; padding:1rem .65rem .25rem; border-bottom:1px solid #eadfd7; background:linear-gradient(to top,rgba(248,245,241,.7),transparent); }
@@ -333,6 +334,106 @@
       .portal-past-title-row { flex-wrap:wrap; }
       .portal-ledger-item { align-items:flex-start; gap:.5rem; padding:.62rem; }
       .portal-ledger-icon { flex-basis:2rem; width:2rem; height:2rem; }
+    }
+    /* 會員資料卡：長姓名與套票資訊分層排列，不依賴固定手機寬度 */
+    .customer-profile-heading { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:.65rem; }
+    .customer-profile-identity { min-width:0; flex:1 1 12rem; }
+    .customer-profile-stats { min-width:0; flex:0 1 auto; text-align:right; }
+    #custPortalName { min-width:0; overflow-wrap:anywhere; line-height:1.3; }
+    #custPortalMeta { overflow-wrap:anywhere; line-height:1.45; }
+    .portal-package-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:.5rem; }
+    .portal-package-item { min-width:0; padding:.7rem .8rem; border:1px solid #c7d2fe; border-radius:.9rem; background:#eef2ff; }
+    .portal-package-name { display:block; color:#312e81; font-size:.75rem; font-weight:800; line-height:1.35; overflow-wrap:anywhere; }
+    .portal-package-meta { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; margin-top:.45rem; }
+    .member-package-row { display:flex; flex-direction:column; align-items:stretch; gap:.55rem; padding:.75rem; border:1px solid #e0e7ff; border-radius:1rem; background:#fff; }
+    .member-package-main { min-width:0; overflow-wrap:anywhere; }
+    .member-package-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; padding-top:.5rem; border-top:1px solid #eef0f8; }
+    .member-package-actions button { min-height:2.35rem; }
+    .member-record-card { min-width:0; padding:.8rem; border:1px solid #eee3d8; border-radius:1rem; background:linear-gradient(135deg,#fff 0%,#fcfaf8 100%); box-shadow:0 3px 10px rgba(105,77,77,.035); }
+    .member-record-head { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:.45rem; }
+    .member-record-title { min-width:0; color:#33241d; font-weight:800; line-height:1.4; overflow-wrap:anywhere; }
+    .member-record-meta { display:flex; flex-wrap:wrap; gap:.35rem .75rem; margin-top:.45rem; color:#8b7365; font-size:.68rem; }
+    .member-ledger-item { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:.5rem .75rem; padding:.75rem; border:1px solid #eee3d8; border-radius:1rem; background:linear-gradient(135deg,#fff 0%,#fcfaf8 100%); }
+    .member-ledger-main { min-width:0; overflow-wrap:anywhere; }
+    .member-ledger-title { color:#33241d; font-size:.75rem; font-weight:800; }
+    .member-ledger-note { margin-top:.2rem; color:#8b7365; font-size:.67rem; line-height:1.4; overflow-wrap:anywhere; }
+    .member-ledger-delta { text-align:right; font-size:.75rem; font-weight:900; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .member-ledger-balance { grid-column:1/-1; padding-top:.4rem; border-top:1px solid #f0e5da; color:#7c6557; font-size:.67rem; }
+    .issue-coupon-shell { display:flex; flex-direction:column; min-width:0; max-height:min(90vh,52rem); overflow:hidden; }
+    .issue-coupon-header { position:sticky; top:0; z-index:2; display:flex; align-items:flex-start; gap:.75rem; padding:1.15rem 1.25rem .9rem; border-bottom:1px solid #f0e5da; background:rgba(255,255,255,.97); }
+    .issue-coupon-header-icon { display:flex; flex:0 0 2.6rem; width:2.6rem; height:2.6rem; align-items:center; justify-content:center; border:1px solid #f0d6be; border-radius:.9rem; background:#fdf3ea; font-size:1.15rem; }
+    .issue-coupon-form { min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:1rem 1.25rem 1.25rem; }
+    .issue-coupon-step { padding:.8rem; border:1px solid #efe3d6; border-radius:1rem; background:#fcfaf8; }
+    .issue-coupon-actions { position:sticky; bottom:-1.25rem; display:flex; justify-content:flex-end; gap:.5rem; margin:0 -1.25rem -1.25rem; padding:.75rem 1.25rem max(.75rem,env(safe-area-inset-bottom)); border-top:1px solid #f0e5da; background:rgba(255,255,255,.97); }
+    @media (max-width:640px) {
+      #customerView { box-sizing:border-box; width:100%; padding-left:clamp(.75rem,3.5vw,1rem); padding-right:clamp(.75rem,3.5vw,1rem); }
+      #customerProfileCard { padding:clamp(.9rem,4vw,1.25rem); }
+      .customer-profile-stats { flex:1 1 100%; display:flex; align-items:center; justify-content:space-between; gap:.5rem; text-align:left; }
+      #custPortalBalanceWrap { display:flex; align-items:baseline; gap:.45rem; }
+      #custPortalBalanceWrap > div:first-child { font-size:.68rem; }
+      #custPortalBalance { font-size:1rem; }
+      .portal-package-list { grid-template-columns:minmax(0,1fr); }
+      .member-ledger-item { grid-template-columns:minmax(0,1fr); gap:.35rem; }
+      .member-ledger-delta { text-align:left; }
+      .member-ledger-balance { grid-column:auto; }
+      #customerDetailContent { max-height:min(94dvh,920px); }
+      #customerDetailBody { min-height:0; overscroll-behavior:contain; }
+      .issue-coupon-shell { width:100%; max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem); padding:0 !important; border-radius:1.15rem; }
+      .issue-coupon-header { padding:.9rem .9rem .75rem; }
+      .issue-coupon-form { padding:.8rem .9rem max(.9rem,env(safe-area-inset-bottom)); }
+      .issue-coupon-actions { bottom:calc(-1 * max(.9rem,env(safe-area-inset-bottom))); flex-direction:column-reverse; margin:0 -.9rem calc(-1 * max(.9rem,env(safe-area-inset-bottom))); padding:.7rem .9rem max(.7rem,env(safe-area-inset-bottom)); }
+      .issue-coupon-actions button { width:100%; min-height:2.75rem; }
+      #issueCouponModal { padding:max(.5rem,env(safe-area-inset-top)) max(.5rem,env(safe-area-inset-right)) max(.5rem,env(safe-area-inset-bottom)) max(.5rem,env(safe-area-inset-left)); overscroll-behavior:contain; }
+      #issueCouponModal input, #issueCouponModal select { box-sizing:border-box; width:100%; min-width:0; max-width:100%; min-height:2.7rem; }
+      .modal-backdrop:not(#customerDetailModal):not(#bookingModal):not(#issueCouponModal):not(#settleModal):not(#settlementReversalModal) { box-sizing:border-box; max-width:100vw; padding:max(.5rem,env(safe-area-inset-top)) max(.5rem,env(safe-area-inset-right)) max(.5rem,env(safe-area-inset-bottom)) max(.5rem,env(safe-area-inset-left)) !important; overscroll-behavior:contain; }
+      .modal-backdrop:not(#customerDetailModal):not(#bookingModal):not(#issueCouponModal):not(#settleModal):not(#settlementReversalModal) > div { box-sizing:border-box; min-width:0; max-width:100%; max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+      .modal-backdrop:not(#customerDetailModal) input, .modal-backdrop:not(#customerDetailModal) select, .modal-backdrop:not(#customerDetailModal) textarea { box-sizing:border-box; min-width:0; max-width:100%; }
+      #bookingModal { padding:max(.5rem,env(safe-area-inset-top)) max(.5rem,env(safe-area-inset-right)) max(.5rem,env(safe-area-inset-bottom)) max(.5rem,env(safe-area-inset-left)); }
+      #bookingModal > .booking-modal-shell { max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem); }
+      #settleModal, #settlementReversalModal, #reminderModal { padding:max(.5rem,env(safe-area-inset-top)) max(.5rem,env(safe-area-inset-right)) max(.5rem,env(safe-area-inset-bottom)) max(.5rem,env(safe-area-inset-left)); }
+      #dayBookingsSection { scroll-margin-top:clamp(7rem,18vh,11rem); }
+      #tab-home button[onclick^="shiftBoardDate"], #tab-home #boardTodayBtn, #tab-home button[onclick^="openReminderModal"], #tab-home button[onclick^="openBookingModal"], #tab-home button[onclick^="changeCalendarMonth"], #dayBookingsSection button { min-height:44px; }
+      #tab-home button[onclick^="shiftBoardDate"] { min-width:44px; }
+      #tab-home button[onclick^="changeCalendarMonth"] { padding-left:.7rem; padding-right:.7rem; }
+      #customerDetailModal { padding-bottom:max(.35rem,env(safe-area-inset-bottom)); }
+      #customerDetailHeader .detail-top-actions button:last-child { min-width:44px; min-height:44px; }
+      #customerDetailHeader .detail-top-actions button:first-child { min-height:44px; }
+      .detail-tab { min-height:44px; }
+      .member-package-actions button { min-height:44px; }
+      #subtab-catalog button { min-height:44px; }
+      .modal-backdrop:not(#customerDetailModal) input, .modal-backdrop:not(#customerDetailModal) select, .modal-backdrop:not(#customerDetailModal) textarea { box-sizing:border-box; min-width:0; max-width:100%; }
+      #settleModal, #settlementReversalModal { align-items:center; justify-content:center; overflow:hidden; }
+      #settleModal > div, #settlementReversalModal > div { box-sizing:border-box; display:flex; flex-direction:column; width:min(100%,32rem); max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem); min-height:0; overflow:hidden; padding:0; }
+      #settleModal > div > div:first-child, #settlementReversalModal > div > div:first-child { flex:0 0 auto; }
+      #settleModal > div > div:first-child { padding:1.1rem 1.1rem .8rem; }
+      #settlementReversalModal > div > div:first-child { padding:1.1rem 1.1rem .7rem; }
+      #settleModal > div > #st_riskAlertBox { flex:0 0 auto; }
+      #settleModal > div > form, #settlementReversalModal > div > form { display:flex; flex:1 1 auto; flex-direction:column; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+      #settlementReversalModal > div > form { padding:0 1.1rem 1.1rem; }
+      #settleModal > div > form > div:last-child, #settlementReversalModal > div > form > div:last-child { position:sticky; z-index:4; bottom:calc(-1 * env(safe-area-inset-bottom)); flex:0 0 auto; padding:.75rem .25rem max(.75rem,env(safe-area-inset-bottom)); margin:0 -.25rem -.25rem; border-top:1px solid #f0e5da; background:rgba(255,255,255,.97); }
+      #settleModal > div > form button, #settlementReversalModal > div > form button { min-height:44px; }
+      #settleModal > div > div:first-child button, #settlementReversalModal > div > div:first-child button { min-width:44px; min-height:44px; flex:0 0 44px; }
+      #reminderModalContent { max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem); overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+      #issueCouponModal { align-items:center; justify-content:center; overflow:hidden; }
+      #issueCouponModal > .issue-coupon-shell { overflow:hidden; }
+      #issueCouponForm { flex:1 1 auto; }
+      #issueCouponModal > .issue-coupon-shell { max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem); }
+      #issueCouponModal .issue-coupon-header button { min-width:44px; min-height:44px; }
+      #issueCouponForm button { min-height:44px; }
+      #customerDetailHeader, #customerDetailBody { overflow-wrap:anywhere; }
+      #couponsListContainer, #couponRulesContainer { min-width:0; }
+      #couponsListContainer > div, #couponRulesContainer > div { min-width:0; overflow-wrap:anywhere; }
+      #couponsListContainer .flex.items-start > div:first-child { min-width:0; overflow-wrap:anywhere; }
+      #couponRuleModal h3 { min-width:0; overflow-wrap:anywhere; }
+      #couponRuleModal button[onclick="closeCouponRuleModal()"] { display:flex; width:44px; height:44px; flex:0 0 44px; align-items:center; justify-content:center; }
+    }
+    @media (max-width:380px) {
+      .customer-profile-heading { display:block; }
+      .customer-profile-stats { margin-top:.55rem; }
+      .member-package-actions { gap:.3rem; }
+      .member-package-actions button { flex:1 1 auto; }
+      .detail-tab { padding:.5rem .65rem; }
+      #customerHistorySection .glass-card { padding:1rem; }
     }
   </style>
 </head>
@@ -460,15 +561,15 @@
 
     <!-- 會員資料與我的預約、套票堂數、過去預約 -->
     <div id="customerProfileCard" class="glass-card rounded-2xl p-5 mb-4 hidden">
-      <div class="flex items-start justify-between gap-2">
-        <div>
+      <div class="customer-profile-heading">
+        <div class="customer-profile-identity">
           <span class="inline-block text-[11px] px-2.5 py-0.5 rounded-full bg-[#f4e8de] text-[#8c5e43] font-semibold mb-1">
             馥語美學 VIP 會員
           </span>
           <h2 id="custPortalName" class="text-xl font-bold text-[#33241d]">-</h2>
           <p id="custPortalMeta" class="text-xs text-[#7c6557] mt-0.5">-</p>
         </div>
-        <div class="text-right">
+        <div class="customer-profile-stats">
           <div id="custPortalBalanceWrap" class="hidden">
             <div class="text-xs text-[#8b7365]">儲值金餘額</div>
             <div id="custPortalBalance" class="text-xl font-extrabold text-[#8c5e43]">$0</div>
@@ -1062,7 +1163,7 @@
           <div id="financeYearAnalysisPanel" class="hidden pt-2 border-t border-[#f0e5da] space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-1">
               <h3 id="finYearAnalysisTitle" class="text-xs font-extrabold text-[#33241d]">年度月報</h3>
-              <span class="text-[10px] text-[#9b8577]">點月份可切到該月</span>
+              <span class="text-[10px] text-[#9b8577]">點月份可切到該月 · ↔ 可左右滑動查看</span>
             </div>
             <div id="finYearSummaryCards" class="space-y-2"></div>
             <div id="finYearMonthlyBreakdown" class="overflow-x-auto rounded-xl border border-[#e7d8c8] bg-white"></div>
@@ -2037,17 +2138,19 @@
 
   <!-- ==================== 彈窗 6：手動發放優惠券 ==================== -->
   <div id="issueCouponModal" class="fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4 overflow-y-auto hidden">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl my-8">
-      <div class="flex items-center justify-between mb-3">
-        <div>
-          <h3 class="text-base font-bold text-[#33241d]">🎟️ 手動發放優惠券</h3>
-          <p class="text-[11px] text-[#8b7365]">可單獨發放給特定會員，或批次發送給全體會員</p>
+    <div class="issue-coupon-shell bg-white rounded-2xl max-w-lg w-full shadow-xl my-8">
+      <div class="issue-coupon-header">
+        <div class="issue-coupon-header-icon" aria-hidden="true">🎟️</div>
+        <div class="min-w-0 flex-1">
+          <h3 class="text-base font-extrabold text-[#33241d]">手動發放優惠券</h3>
+          <p class="text-[11px] text-[#8b7365] mt-0.5 leading-relaxed">選擇發放對象、優惠內容與有效期限；發放全體前會再次確認</p>
         </div>
-        <button type="button" onclick="closeIssueCouponModal()" class="text-sm text-[#8b7365] font-bold">✕</button>
+        <span id="ic_modePill" class="shrink-0 px-2.5 py-1 rounded-full bg-[#f5eee7] text-[#6a4f3f] text-[10px] font-extrabold">單一會員</span>
+        <button type="button" onclick="closeIssueCouponModal()" class="w-9 h-9 shrink-0 rounded-full bg-[#f6efeb] text-[#8b7365] text-sm font-bold" aria-label="關閉">✕</button>
       </div>
 
-      <form id="issueCouponForm" onsubmit="handleIssueCouponSubmit(event)" class="space-y-3 text-xs">
-        <div>
+      <form id="issueCouponForm" onsubmit="handleIssueCouponSubmit(event)" class="issue-coupon-form space-y-3 text-xs">
+        <div class="issue-coupon-step">
           <label class="block font-bold text-[#4a382f] mb-1">發放對象模式</label>
           <select id="ic_targetMode" onchange="toggleCouponTargetMode()" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white">
             <option value="single">單獨個人（快速搜尋）</option>
@@ -2055,7 +2158,7 @@
           </select>
         </div>
 
-        <div id="ic_singleCustomerBox">
+        <div id="ic_singleCustomerBox" class="issue-coupon-step">
           <label class="block font-bold text-[#4a382f] mb-1">快速搜尋並選擇會員 *</label>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <input type="text" id="ic_memberSearch" oninput="filterCouponCustomerSelect()" class="px-3 py-2 rounded-xl border border-[#decbb9] bg-white" placeholder="輸入姓名 / LINE 名稱 / 電話..." />
@@ -2063,7 +2166,7 @@
           </div>
         </div>
 
-        <div id="ic_allCustomerHint" class="hidden">
+        <div id="ic_allCustomerHint" class="hidden issue-coupon-step">
           <div id="ic_allCountBanner" class="w-full px-3.5 py-2.5 rounded-xl bg-[#fdf3ea] border border-[#f0d6be] font-bold text-[#8c522b]">
             將批次發放給目前所有會員（0 位）
           </div>
@@ -2093,12 +2196,12 @@
           </div>
         </div>
 
-        <div>
+        <div class="issue-coupon-step">
           <label class="block font-bold text-[#4a382f] mb-1">備註說明</label>
           <input type="text" id="ic_note" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white" placeholder="例如：介紹新客、專屬回饋" />
         </div>
 
-        <div class="flex justify-end gap-2 pt-2">
+        <div class="issue-coupon-actions">
           <button type="button" onclick="closeIssueCouponModal()" class="px-3.5 py-2 rounded-xl bg-[#f3ece5] text-[#6b5344] font-bold">取消</button>
           <button type="submit" id="ic_submitBtn" class="px-4 py-2 rounded-xl font-bold btn-primary">確認發放優惠券</button>
         </div>
@@ -3516,7 +3619,11 @@
       renderDayBookings();
       const target = document.getElementById("dayBookingsSection") || document.getElementById("dayBookingsList");
       if (target) {
-        target.scrollIntoView({ behavior: "smooth", block: "start" });
+        const stickyHeader = document.querySelector("body > header");
+        const headerHeight = stickyHeader && getComputedStyle(stickyHeader).position === "sticky"
+          ? stickyHeader.getBoundingClientRect().height : 0;
+        const top = Math.max(0, window.scrollY + target.getBoundingClientRect().top - headerHeight - 12);
+        window.scrollTo({ top, behavior: "smooth" });
         target.classList.add("ring-2", "ring-[#b98282]", "ring-offset-2");
         setTimeout(() => target.classList.remove("ring-2", "ring-[#b98282]", "ring-offset-2"), 1400);
       }
@@ -6962,8 +7069,8 @@
                 const pkgStatus = rem <= 0 ? "已用完" : expired ? "已逾期" : "可使用";
                 const actualCollected = packageActualCollectedA(p);
                 return `
-                  <div class="p-2.5 rounded-xl bg-white border border-indigo-100 flex flex-wrap items-center justify-between gap-2">
-                    <div>
+                  <div class="member-package-row">
+                    <div class="member-package-main">
                       <div class="flex items-center gap-1.5 flex-wrap"><span class="font-extrabold text-[#33241d]">${esc(p.name)}</span><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${pkgStatus === "可使用" ? "bg-emerald-100 text-emerald-800" : pkgStatus === "已逾期" ? "bg-amber-100 text-amber-800" : "bg-stone-200 text-stone-600"}">${pkgStatus}</span></div>
                       <div class="text-[11px] text-[#6d5648]">
                         已用 ${safeNumber(p.usedSessions, 0)} 堂 · 售價 $${safeNumber(p.price, 0).toLocaleString()}${actualCollected === null ? " · 實際收款待核實" : actualCollected > 0 ? ` · 付款額 $${actualCollected.toLocaleString()}` : " · 尚無實收紀錄"}
@@ -6971,7 +7078,7 @@
                         ${p.note ? ` · ${esc(p.note)}` : ""}
                       </div>
                     </div>
-                    <div class="flex items-center gap-1.5">
+                    <div class="member-package-actions">
                       <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${pkgStatus === "可使用" ? "bg-indigo-100 text-indigo-800" : pkgStatus === "已逾期" ? "bg-amber-100 text-amber-800" : "bg-stone-200 text-stone-600"}">
                         剩 ${rem} / ${tot} 堂
                       </span>
@@ -7113,26 +7220,27 @@
 
           <div id="cdPanelHistory" class="space-y-2 text-xs hidden">
             ${custBookings.length === 0 ? `<div class="empty-state">尚無預約紀錄</div>` : custBookings.map(b => `
-              <div class="p-2.5 rounded-xl bg-[#fcfaf8] border border-[#eee3d8] flex items-center justify-between">
-                <div>
-                  <strong>${esc(b.date)} ${esc(b.startTime)}</strong> · ${esc(b.service)}（$${safeNumber(b.finalPrice, 0).toLocaleString()} / ${esc(b.payMethod)}）
+              <article class="member-record-card">
+                <div class="member-record-head">
+                  <strong class="member-record-title">${esc(b.date)} ${esc(b.startTime)}${b.endTime ? `–${esc(b.endTime)}` : ""}</strong>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#f1e7dd] text-[#6a4f3f]">${esc(customerStatusLabel(b.status))}</span>
                 </div>
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#f1e7dd] text-[#6a4f3f]">${esc(customerStatusLabel(b.status))}</span>
-              </div>
+                <div class="mt-1 text-[11px] text-[#4a382f] leading-snug break-words">${esc(b.service || "預約服務")}</div>
+                <div class="member-record-meta"><span>預約金額 <strong class="text-[#8c5e43]">$${safeNumber(b.finalPrice, 0).toLocaleString()}</strong></span><span>付款方式 ${esc(b.payMethod || "未記錄")}</span></div>
+              </article>
             `).join("")}
           </div>
 
           <div id="cdPanelTx" class="space-y-2 text-xs hidden">
             ${custTx.length === 0 ? `<div class="empty-state">尚無儲值異動</div>` : custTx.map(t => `
-              <div class="p-2 rounded-xl bg-[#fcfaf8] border border-[#eee3d8] flex items-center justify-between">
-                <div>
-                  <span class="font-bold">${esc(t.type === "套票售出" ? "套票" : t.type)}</span> · <span class="text-[#8b7365]">${esc(t.time)}</span>
-                  ${t.note ? `<span class="text-[#6a4f3f]">（${esc(t.note)}）</span>` : ""}
+              <article class="member-ledger-item">
+                <div class="member-ledger-main">
+                  <div class="member-ledger-title">${esc(t.type === "套票售出" ? "套票" : t.type || "儲值異動")}</div>
+                  <div class="member-ledger-note">${esc(t.time || "時間未記錄")}${t.note ? ` · ${esc(t.note)}` : ""}</div>
                 </div>
-                <div class="font-bold ${safeNumber(t.pointsChange, 0) >= 0 ? "text-emerald-700" : "text-[#b42318]"}">
-                  ${safeNumber(t.pointsChange, 0) >= 0 ? "+" : ""}${safeNumber(t.pointsChange, 0).toLocaleString()}（餘 $${safeNumber(t.balanceAfter, 0).toLocaleString()}）
-                </div>
-              </div>
+                <div class="member-ledger-delta ${safeNumber(t.pointsChange, 0) >= 0 ? "text-emerald-700" : "text-[#b42318]"}">${safeNumber(t.pointsChange, 0) > 0 ? "+" : ""}${safeNumber(t.pointsChange, 0).toLocaleString()}</div>
+                <div class="member-ledger-balance">異動後餘額 <strong class="text-[#33241d]">$${safeNumber(t.balanceAfter, 0).toLocaleString()}</strong></div>
+              </article>
             `).join("")}
           </div>
         </div>
@@ -7776,6 +7884,8 @@
       const isAll = mode === "all";
       document.getElementById("ic_singleCustomerBox").classList.toggle("hidden", isAll);
       document.getElementById("ic_allCustomerHint").classList.toggle("hidden", !isAll);
+      const modePill = document.getElementById("ic_modePill");
+      if (modePill) modePill.textContent = isAll ? "全體會員" : "單一會員";
       document.getElementById("ic_submitBtn").textContent = isAll
         ? `確認發放給全體會員（${state.customers.length} 位）`
         : "確認發放優惠券";
@@ -9590,12 +9700,14 @@
           pkgEl.classList.remove("hidden");
           pkgEl.innerHTML = `
             <div class="text-xs font-bold text-[#4a382f] mb-1.5">🎫 我的套票方案</div>
-            <div class="flex flex-wrap gap-1.5">
+            <div class="portal-package-list">
               ${activePkgs.map(p => `
-                <div class="px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-xs flex items-center gap-2">
-                  <span class="font-extrabold text-indigo-950">${esc(p.name)}</span>
-                  <span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[11px] font-extrabold">剩 ${safeNumber(p.remainingSessions, 0)}/${safeNumber(p.totalSessions, 3)} 堂</span>
-                  ${p.expiresDate ? `<span class="text-[10px] text-indigo-700">效期至 ${esc(p.expiresDate)}</span>` : ""}
+                <div class="portal-package-item">
+                  <span class="portal-package-name">${esc(p.name)}</span>
+                  <div class="portal-package-meta">
+                    <span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[11px] font-extrabold">剩 ${safeNumber(p.remainingSessions, 0)}/${safeNumber(p.totalSessions, 3)} 堂</span>
+                    ${p.expiresDate ? `<span class="text-[10px] text-indigo-700">效期至 ${esc(p.expiresDate)}</span>` : ""}
+                  </div>
                 </div>
               `).join("")}
             </div>
