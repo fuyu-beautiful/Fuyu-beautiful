@@ -1413,6 +1413,7 @@
             <button type="button" onclick="openQuickPackageFromSettle()" class="text-[11px] font-bold text-[#8c5e43] underline">+ 新增套票</button>
           </div>
           <select id="st_packageId" multiple size="4" onchange="onSettlePackageChange()" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white font-bold text-[#33241d]"></select><p class="text-[11px] text-[#8b7365]">可按住 Ctrl／⌘ 多選；每張套票各扣 1 堂。</p>
+          <p id="st_packagePaymentWarning" class="hidden text-[11px] font-bold text-amber-800">目前付款方式不是套票核銷。已保留選擇；請切回「三堂套票」核銷，或在上方取消選取後再以現金／轉帳結帳。</p>
           <div id="st_packageHistoryHint" class="text-[11px] text-[#6a4f3f] leading-relaxed"></div>
         </div>
 
@@ -4085,7 +4086,8 @@
       }
 
       const hasUsedPackages = String(b.usedPackageId || "").split(",").map(x => x.trim()).filter(Boolean).length > 0;
-      const defaultPay = ["現金", "轉帳", "扣儲值金", "三堂套票"].indexOf(b.payMethod) !== -1 ? b.payMethod : (hasUsedPackages ? "三堂套票" : "現金");
+      // 預約已選套票時優先以套票核銷開啟，避免「現金」預設值將預選項目隱藏或清除。
+      const defaultPay = hasUsedPackages ? "三堂套票" : (["現金", "轉帳", "扣儲值金", "三堂套票"].indexOf(b.payMethod) !== -1 ? b.payMethod : "現金");
       document.getElementById("st_payMethod").value = defaultPay;
 
       const coupSel = document.getElementById("st_couponId");
@@ -4187,6 +4189,7 @@
       const splitChk = document.getElementById("st_splitCashFallback");
       const splitBreakdown = document.getElementById("st_splitCashBreakdown");
       const pkgBox = document.getElementById("st_packageSelectBox");
+      const pkgWarning = document.getElementById("st_packagePaymentWarning");
 
       const bkId = document.getElementById("st_bookingId").value;
       const b = state.bookings.find(x => String(x.id) === String(bkId));
@@ -4194,10 +4197,10 @@
       const finalPrice = safeMoney(document.getElementById("st_finalPrice").value, 0);
 
       const pkgSel = document.getElementById("st_packageId");
-      pkgBox.classList.toggle("hidden", method !== "三堂套票");
-      if (method !== "三堂套票" && pkgSel) {
-        Array.from(pkgSel.options).forEach(o => { o.selected = false; });
-      }
+      const hasSelectedPackage = !!(pkgSel && Array.from(pkgSel.selectedOptions).some(o => !!o.value));
+      // 保留使用者選擇；切到現金／轉帳時仍顯示選擇器，讓使用者能明確取消或切回套票。
+      pkgBox.classList.toggle("hidden", method !== "三堂套票" && !hasSelectedPackage);
+      if (pkgWarning) pkgWarning.classList.toggle("hidden", method === "三堂套票" || !hasSelectedPackage);
       if (method === "三堂套票") {
         onSettlePackageChange();
       }
