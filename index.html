@@ -3163,9 +3163,63 @@
       return true;
     }
 
+    // 寫入操作的局部結果套用器：只更新伺服器明確回傳的資料，不覆蓋未載入的本地資料。
+    function applyAdminPatch(result) {
+      if (!result || !result.partialUpdate || !result.patch) return false;
+      const patch = result.patch || {};
+      if (result.dataVersion) state.dataVersion = String(result.dataVersion);
+      function mergeById(key, idKey, rows, visibleFilter) {
+        if (!Array.isArray(rows)) return;
+        const old = Array.isArray(state[key]) ? state[key].slice() : [];
+        const index = {};
+        old.forEach((x, i) => { index[String(x && x[idKey] || '')] = i; });
+        rows.forEach(row => {
+          const id = String(row && row[idKey] || '');
+          if (!id) return;
+          const next = visibleFilter ? visibleFilter(row) : row;
+          if (next == null) return;
+          if (Object.prototype.hasOwnProperty.call(index, id)) old[index[id]] = { ...old[index[id]], ...next };
+          else { index[id] = old.length; old.push(next); }
+        });
+        state[key] = old;
+      }
+      mergeById('customers', 'id', patch.customers, c => ({ ...c, lineDisplayName: sanitizeLineDisplayName(c.lineDisplayName) }));
+      mergeById('bookings', 'id', patch.bookings);
+      mergeById('packages', 'id', patch.packages);
+      mergeById('transactions', 'id', patch.transactions);
+      mergeById('coupons', 'couponId', patch.coupons, c => c);
+      (state.customers || []).forEach(c => { c.visitCount = getCustomerEffectiveVisitCount(c); });
+      try { renderHomeTab(); } catch (_) {}
+      try { renderCustomersTab(); } catch (_) {}
+      try { renderFinanceTab(); } catch (_) {}
+      try { renderCouponsTab(); } catch (_) {}
+      try { if (state.financeSubTab === 'packages' && typeof renderPackagesFinanceList === 'function') renderPackagesFinanceList(); } catch (_) {}
+      try { if (typeof renderCalendarGrid === 'function') renderCalendarGrid(); } catch (_) {}
+      try { if (typeof renderDayBookings === 'function') renderDayBookings(); } catch (_) {}
+      updateLastSyncDisplay(formatNowTimeStr());
+      return true;
+    }
+
+    function applyMutationResult(result, probe) {
+      // 舊版後端／未完整局部回應仍使用原本完整快照流程。
+      if (result && result.partialUpdate && result.patch) {
+        applyAdminPatch(result);
+        if (probe && probe.bookingId && !(state.bookings || []).some(b => String(b.id) === String(probe.bookingId))) {
+          return refreshAdminData(true, true);
+        }
+        if (probe && probe.customerId && !(state.customers || []).some(c => String(c.id) === String(probe.customerId))) {
+          return refreshAdminData(true, true);
+        }
+        return Promise.resolve(true);
+      }
+      applyAdminSnapshot(result);
+      return Promise.resolve(true);
+    }
+
     /** 其他寫入操作仍使用完整快照；僅「儲存預約」改走單筆更新。 */
     async function ensureSnapshotFresh(snap, probe) {
-      applyAdminSnapshot(snap);
+      if (snap && snap.partialUpdate && snap.patch) applyAdminPatch(snap);
+      else applyAdminSnapshot(snap);
       if (!probe) return;
       let ok = true;
       if (probe.bookingId) ok = (state.bookings || []).some(b => String(b.id) === String(probe.bookingId));
@@ -3337,7 +3391,14 @@
       }
       if (isTags && typeof renderTagCatalogManager === "function") renderTagCatalogManager();
       if (isConsult) renderConsultQuestionEditor();
-      if (isLogs) renderOperationLogs();
+      if (isLogs) {
+        if (!state.operationLogsLoaded) {
+          state.operationLogsLoaded = true;
+          apiPost({ action: 'getAdminActivityAdmin', password: state.adminPassword, includeOperationLogs: true })
+            .then(res => { if (Array.isArray(res.operationLogs)) { state.operationLogs = res.operationLogs; renderOperationLogs(); } })
+            .catch(err => showToast(err.message || '載入操作紀錄失敗', true));
+        } else renderOperationLogs();
+      }
     }
 
     function fillSettingsForm() { loadSiteSettingsToForm(); }
@@ -4887,7 +4948,7 @@
             note: document.getElementById("st_note").value.trim()
           }
         });
-        applyAdminSnapshot(snap);
+        await applyMutationResult(snap, { bookingId: bkId });
         closeSettleModal();
         const selectedCount = packageId.split(",").filter(Boolean).length;
         const serverDebitCount = snap && snap.settlement && Number.isFinite(Number(snap.settlement.packageCountDebited))
@@ -5228,7 +5289,7 @@
         setButtonBusy(btn, true, "回沖中...");
         setLoading(true, "核對原結算並退回款項／堂數...");
         const snap = await apiPost({ action: "revertBookingSettlementAdmin", password: state.adminPassword, bookingId, targetStatus, reason, cashRefundAmount, refundMethod });
-        applyAdminSnapshot(snap);
+        await applyMutationResult(snap, { bookingId });
         closeSettlementReversalModal();
         closeBookingModal();
         showToast("已退回結算，並更新預約狀態");
@@ -7034,9 +7095,30 @@
       }
     }
 
-    function openCustomerDetailModal(customerId) {
+    async function loadCustomerActivity_(customerId) {
+      const key = String(customerId || '');
+      if (!key || state.customerActivityLoaded && state.customerActivityLoaded[key] || state.customerActivityLoading && state.customerActivityLoading[key]) return;
+      state.customerActivityLoaded = state.customerActivityLoaded || {};
+      state.customerActivityLoading = state.customerActivityLoading || {};
+      state.customerActivityLoading[key] = true;
+      try {
+        const res = await apiPost({ action: 'getAdminActivityAdmin', password: state.adminPassword, customerId: key });
+        if (Array.isArray(res.transactions)) {
+          const known = new Set((state.transactions || []).map(x => String(x.id)));
+          state.transactions = (state.transactions || []).concat(res.transactions.filter(x => !known.has(String(x.id))));
+        }
+        if (Array.isArray(res.consultations)) state.consultations = (state.consultations || []).filter(x => String(x.customerId) !== key).concat(res.consultations);
+        if (Array.isArray(res.consultationLogs)) state.consultationLogs = (state.consultationLogs || []).filter(x => String(x.customerId) !== key).concat(res.consultationLogs);
+        state.customerActivityLoaded[key] = true;
+        if (!document.getElementById('customerDetailModal').classList.contains('hidden')) openCustomerDetailModal(key, true);
+      } catch (err) { showToast(err.message || '載入會員紀錄失敗', true); }
+      finally { delete state.customerActivityLoading[key]; }
+    }
+
+    function openCustomerDetailModal(customerId, activityReady) {
       const cust = state.customers.find(c => String(c.id) === String(customerId));
       if (!cust) return;
+      if (!activityReady && !(state.customerActivityLoaded && state.customerActivityLoaded[String(customerId)])) { loadCustomerActivity_(customerId); }
       const cons = state.consultations.find(cn => String(cn.customerId) === String(cust.id));
       const logs = state.consultationLogs.filter(lg => String(lg.customerId) === String(cust.id));
       const custCoupons = getVisibleCoupons().filter(cp => String(cp.customerId) === String(cust.id));
@@ -7668,7 +7750,7 @@
             note: document.getElementById("tu_note").value.trim()
           }
         });
-        applyAdminSnapshot(snap);
+        await applyMutationResult(snap, { customerId });
         closeTopUpModal();
         if (typeof renderFinanceTab === "function") renderFinanceTab();
         if (typeof renderCustomersTab === "function") renderCustomersTab();
@@ -7699,7 +7781,7 @@
             note: document.getElementById("rf_note").value.trim()
           }
         });
-        applyAdminSnapshot(snap);
+        await applyMutationResult(snap, { customerId });
         closeTopUpModal();
         showToast("已完成退儲值");
       } catch (err) {
@@ -7726,7 +7808,7 @@
             note: document.getElementById("tr_note").value.trim()
           }
         });
-        applyAdminSnapshot(snap);
+        await applyMutationResult(snap, { customerId: fromCustomerId });
         closeTopUpModal();
         showToast("已完成儲值金轉移");
       } catch (err) {
