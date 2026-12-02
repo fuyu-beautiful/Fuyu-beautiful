@@ -280,17 +280,6 @@
     #bookingModalFooter { position:sticky; bottom:0; z-index:4; flex-shrink:0; background:rgba(255,255,255,.96); backdrop-filter:blur(10px); padding:.75rem 1.25rem; border-top:1px solid #f0e5da; }
     .booking-customer-card { background:linear-gradient(135deg,#fffaf7 0%,#f7eee9 100%); border:1px solid #ead5cc; }
     .booking-price-summary { background:linear-gradient(135deg,#fff8f5 0%,#f4e5df 100%); border:1px solid #e8cfc5; }
-    .customer-package-section { min-width:0; padding:.55rem .65rem; border:1px solid #e4ddf5; border-radius:.9rem; background:linear-gradient(135deg,#faf9ff 0%,#f4f2fc 100%); }
-    .customer-package-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.4rem; color:#40326e; font-size:.68rem; font-weight:900; }
-    .customer-package-count { flex:0 0 auto; padding:.12rem .45rem; border:1px solid #ddd5f0; border-radius:999px; background:#fff; color:#62538e; font-size:.62rem; font-weight:800; }
-    .customer-package-list { display:grid; grid-template-columns:minmax(0,1fr); gap:.3rem; }
-    .customer-package-item { display:flex; align-items:flex-start; justify-content:space-between; gap:.5rem; min-width:0; padding:.38rem .5rem; border:1px solid #e5e0f0; border-radius:.7rem; background:rgba(255,255,255,.9); }
-    .customer-package-name { min-width:0; color:#33285e; font-size:.67rem; font-weight:750; line-height:1.35; overflow-wrap:anywhere; }
-    .customer-package-remaining { flex:0 0 auto; align-self:center; padding:.16rem .38rem; border-radius:999px; background:#ece9f8; color:#51427f; font-size:.61rem; font-weight:900; white-space:nowrap; }
-    .customer-package-remaining.is-expired { background:#fff1dc; color:#9a5b13; }
-    #calendarGrid .calendar-booking-item { text-align:right; }
-    #calendarGrid .calendar-booking-title { justify-content:flex-end; }
-    #calendarGrid .calendar-service-chip { text-align:right; }
     .booking-price-summary #bk_finalPrice { background:transparent; border:0; padding:0; height:2.25rem; font-size:1.7rem; line-height:1; box-shadow:none; }
     .portal-past-history-head { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.75rem .85rem; border:1px solid #eadfd7; border-radius:1rem; background:linear-gradient(135deg,#fffaf7,#f7eee9); }
     .portal-past-history-head strong { display:block; color:#594747; font-size:.78rem; }
@@ -3988,7 +3977,7 @@
         const title = [...pkgParts.map(p => "套票 " + p), ...addOnParts].join("、");
         const extra = Math.max(0, (pkgParts.length + addOnParts.length) - 1);
         const text = labelBits.join(" ") || items[0];
-        return `<div class="calendar-service-chip w-full px-1 py-0.5 rounded text-[9px] leading-tight font-semibold truncate ${st.chipClass}" title="${esc(title)}">${esc(text)}${extra > 0 ? ` <span class="font-extrabold opacity-80">+${extra}</span>` : ""}</div>`;
+        return `<div class="w-full px-1 py-0.5 rounded text-[9px] leading-tight font-semibold truncate ${st.chipClass}" title="${esc(title)}">${esc(text)}${extra > 0 ? ` <span class="font-extrabold opacity-80">+${extra}</span>` : ""}</div>`;
       }
       // 當日排程：套票 / 加選分開，避免零散難讀
       const { pkgParts, addOnParts } = classifyServiceParts(service);
@@ -4109,8 +4098,8 @@
           const displayService = getBookingServiceDisplayText(b);
           const itemsHtml = renderServiceItemsHtml(displayService, "calendar");
           return `
-            <div class="calendar-booking-item w-full px-1 py-0.5 rounded text-[10px] leading-tight ${st.pillClass} ${doneDim}" title="${timeText} ${nameText} (${esc(displayService)})">
-              <div class="calendar-booking-title flex items-center gap-1">
+            <div class="w-full px-1 py-0.5 rounded text-[10px] leading-tight ${st.pillClass} ${doneDim}" title="${timeText} ${nameText} (${esc(displayService)})">
+              <div class="flex items-center gap-1">
                 <span class="font-extrabold shrink-0 tabular-nums">${reqMark}${timeText}</span>
                 <span class="truncate font-semibold">${nameText}</span>
               </div>
@@ -6264,7 +6253,7 @@
         const todayForPackages = formatTodayStr();
         const pkgSummary = activePkgs.map(p => {
           const expired = !!(p.expiresDate && String(p.expiresDate) < todayForPackages);
-          return `<div class="customer-package-item" title="${esc(p.name)}${p.expiresDate ? `｜效期 ${esc(p.expiresDate)}` : ""}"><span class="customer-package-name">${esc(p.name)}</span><span class="customer-package-remaining ${expired ? "is-expired" : ""}">${expired ? "已逾期" : `剩 ${safeNumber(p.remainingSessions, 0)} 堂`}</span></div>`;
+          return `<span title="${esc(p.name)}${p.expiresDate ? `｜效期 ${esc(p.expiresDate)}` : ""}" class="inline-flex px-2 py-0.5 rounded-full border font-bold ${expired ? "bg-amber-50 text-amber-800 border-amber-200" : "bg-indigo-50 text-indigo-800 border-indigo-200"}">${esc(p.name)} ${expired ? "逾期" : "剩" + safeNumber(p.remainingSessions, 0) + "堂"}</span>`;
         }).join("");
         const tagsShort = parseCustomerTags(c.tags).slice(0, 3);
 
@@ -6288,15 +6277,13 @@
               </div>
             </div>
 
-            <div class="space-y-1.5 text-[11px]">
+            <div class="flex flex-wrap items-center gap-1 text-[11px]">
               ${pkgSummary
-                ? `<section class="customer-package-section"><div class="customer-package-heading"><span>🎫 會員套票</span><span class="customer-package-count">${activePkgs.length} 張</span></div><div class="customer-package-list">${pkgSummary}</div></section>`
+                ? `<span class="w-full inline-flex flex-wrap items-center gap-1"><b class="text-indigo-900">🎫 套票 ${activePkgs.length} 張</b>${pkgSummary}</span>`
                 : `<span class="px-2 py-0.5 rounded-full bg-stone-100 text-stone-500">無有效套票</span>`}
-              <div class="flex flex-wrap items-center gap-1">
-                <span class="px-2 py-0.5 rounded-full bg-[#f5efe9] text-[#6a4f3f] font-semibold">累計來店 ${visits} 次</span>
-                ${availCpCount ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-semibold">券${availCpCount}</span>` : ""}
-                ${tagsShort.map(t => `<span class="px-1.5 py-0.5 rounded-md bg-[#eef2ff] text-indigo-800 text-[10px] font-extrabold">#${esc(t)}</span>`).join("")}
-              </div>
+              <span class="px-2 py-0.5 rounded-full bg-[#f5efe9] text-[#6a4f3f] font-semibold">累計來店 ${visits} 次</span>
+              ${availCpCount ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-semibold">券${availCpCount}</span>` : ""}
+              ${tagsShort.map(t => `<span class="px-1.5 py-0.5 rounded-md bg-[#eef2ff] text-indigo-800 text-[10px] font-extrabold">#${esc(t)}</span>`).join("")}
             </div>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#806b5d] bg-[#fcfaf8] rounded-xl px-2.5 py-2">
               ${lastVisit ? (() => {
