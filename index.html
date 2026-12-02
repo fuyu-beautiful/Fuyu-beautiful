@@ -4247,6 +4247,11 @@
       // 多選清空代表明確不核銷；不回退舊預約保存的套票 ID。
       const packageId = selectedPackageIds.join(",");
       const cust = b && b.customerId ? state.customers.find(c => String(c.id) === String(b.customerId)) : null;
+      const bookingHasPackageIntent = !!(b && (
+        String(b.usedPackageId || "").split(",").map(x => x.trim()).filter(Boolean).length ||
+        String(b.service || "").indexOf("套票") !== -1
+      ));
+      const confirmCashWithoutPackage = !packageId && method !== "三堂套票" && bookingHasPackageIntent;
 
       if (method === "扣儲值金") {
         if (!cust) return showToast("非會員散客無法使用扣儲值金", true);
@@ -4261,6 +4266,7 @@
       if (packageId && method !== "三堂套票") {
         return showToast("目前不支援同一筆預約同時核銷套票並收取現金／轉帳；請改用單一付款方式，避免重複收款。", true);
       }
+      if (confirmCashWithoutPackage && !confirm("這筆預約已指定套票或服務名稱含「套票」，但目前未選擇核銷套票。\n\n若繼續，將依目前所選付款方式結算且不扣套票堂數。確定要繼續嗎？")) return;
       const settleSummary = [
         b ? `${b.customerName}｜${b.date} ${b.startTime}` : "",
         method === "三堂套票" ? `服務標價 $${finalPrice.toLocaleString()}（套票核銷，本次現金／轉帳／儲值實收 $0）` : `實收 $${finalPrice.toLocaleString()}`,
@@ -4280,6 +4286,7 @@
             payMethod: method,
             usedCouponId: document.getElementById("st_couponPreApplied").value || document.getElementById("st_couponId").value || "",
             packageId: packageId,
+            confirmCashWithoutPackage: confirmCashWithoutPackage,
             splitCashFallback: method === "扣儲值金" ? splitCashFallback : false,
             finalPrice,
             note: document.getElementById("st_note").value.trim()
@@ -4287,7 +4294,15 @@
         });
         applyAdminSnapshot(snap);
         closeSettleModal();
-        showToast(packageId ? `已完成結算並扣除 ${packageId.split(",").filter(Boolean).length} 張套票、各 1 堂！` : "已完成結算，來客數與收入已同步更新！");
+        const selectedCount = packageId.split(",").filter(Boolean).length;
+        const serverDebitCount = snap && snap.settlement && Number.isFinite(Number(snap.settlement.packageCountDebited))
+          ? Number(snap.settlement.packageCountDebited)
+          : selectedCount;
+        if (snap && snap.settlement && serverDebitCount !== selectedCount) {
+          showToast(`結算已完成，但伺服器回報實際扣堂 ${serverDebitCount} 張，與選取的 ${selectedCount} 張不符；請立即核對套票餘額及帳務紀錄。`, true);
+        } else {
+          showToast(serverDebitCount > 0 ? `已完成結算並實際扣除 ${serverDebitCount} 張套票、各 1 堂！` : "已完成結算，來客數與收入已同步更新！");
+        }
       } catch (err) {
         showToast(err.message || "結算失敗", true);
       } finally {
