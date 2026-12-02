@@ -465,6 +465,24 @@
       .detail-tab { padding:.5rem .65rem; }
       #customerHistorySection .glass-card { padding:1rem; }
     }
+  
+    /* 結算金流分流：讓儲值回補、現金退款與套票堂數一眼可辨 */
+    .settlement-flow { display:grid; gap:.45rem; }
+    .settlement-flow-head { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding-bottom:.35rem; border-bottom:1px solid #eadfd7; }
+    .settlement-flow-title { color:#594747; font-size:.72rem; font-weight:900; letter-spacing:.02em; }
+    .settlement-flow-badge { padding:.18rem .45rem; border-radius:999px; font-size:.61rem; font-weight:900; white-space:nowrap; }
+    .settlement-line { display:flex; align-items:flex-start; justify-content:space-between; gap:.75rem; padding:.22rem 0; }
+    .settlement-line-label { color:#7c6557; line-height:1.4; }
+    .settlement-line-value { color:#33241d; font-weight:900; text-align:right; font-variant-numeric:tabular-nums; }
+    .settlement-line.wallet { padding:.5rem .6rem; border:1px solid #bae6fd; border-radius:.75rem; background:#f0f9ff; }
+    .settlement-line.wallet .settlement-line-label, .settlement-line.wallet .settlement-line-value { color:#075985; }
+    .settlement-line.cash { padding:.5rem .6rem; border:1px solid #bbf7d0; border-radius:.75rem; background:#f0fdf4; }
+    .settlement-line.cash .settlement-line-label, .settlement-line.cash .settlement-line-value { color:#166534; }
+    .settlement-line.package { padding:.5rem .6rem; border:1px solid #c7d2fe; border-radius:.75rem; background:#eef2ff; }
+    .settlement-line.package .settlement-line-label, .settlement-line.package .settlement-line-value { color:#3730a3; }
+    .settlement-line.refund { padding:.5rem .6rem; border:1px solid #fed7aa; border-radius:.75rem; background:#fff7ed; }
+    .settlement-line.refund .settlement-line-label, .settlement-line.refund .settlement-line-value { color:#9a3412; }
+    @media (max-width:640px) { .settlement-line { gap:.5rem; } .settlement-line-value { max-width:62%; } }
   </style>
 </head>
 <body class="min-h-screen pb-14">
@@ -1639,6 +1657,7 @@
             <div class="min-w-0">
               <div class="text-[10px] font-extrabold tracking-[.16em] text-[#a27b64]">CHECKOUT</div>
               <h3 class="text-lg font-extrabold text-[#33241d] leading-tight">完成結算</h3>
+              <p class="text-[10px] text-[#956767] font-bold mt-0.5">逐列確認：服務項目 → 套票扣堂 → 儲值／現金收款</p>
               <p id="st_bookingSummary" class="text-[11px] text-[#8b7365] mt-0.5 truncate">-</p>
             </div>
           </div>
@@ -1671,7 +1690,7 @@
 
         <details class="rounded-2xl bg-[#faf6f2] border border-[#ece0d3] overflow-hidden">
           <summary class="px-3 py-2.5 flex items-center justify-between gap-3 cursor-pointer list-none select-none text-[#6a4f3f] font-semibold">
-            <span>查看本次預約項目</span><span class="text-[10px] text-[#9b8577]">展開 ▾</span>
+            <span>查看本次預約項目（逐列）</span><span class="text-[10px] text-[#9b8577]">展開 ▾</span>
           </summary>
           <div class="px-3 pb-3 pt-0 border-t border-[#ece0d3]">
             <div id="st_baseItemsText" class="text-[11px] text-[#4a382f] leading-relaxed pt-2">未填項目</div>
@@ -1717,11 +1736,11 @@
         <div id="st_packageSelectBox" class="hidden p-3.5 rounded-2xl bg-[#f7f2ec] border border-[#e3d3c3] space-y-2.5">
           <div class="flex items-center justify-between">
             <label class="font-extrabold text-[#33241d]">🎫 選擇核銷套票方案 *</label>
-            <button type="button" onclick="openQuickPackageFromSettle()" class="text-[11px] font-bold text-[#8c5e43] underline">+ 新增套票</button>
+            <div class="flex items-center gap-2"><button type="button" onclick="smartSelectSettlePackages()" class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold">✦ 智能帶入</button><button type="button" onclick="openQuickPackageFromSettle()" class="text-[11px] font-bold text-[#8c5e43] underline">+ 新增套票</button></div>
           </div>
           <select id="st_packageId" multiple class="hidden"></select>
           <div id="st_packageList" class="space-y-2"></div>
-          <p class="text-[11px] text-[#8b7365]">點選卡片即可核銷；每張套票各扣 1 堂。</p>
+          <p class="text-[11px] text-[#8b7365]">點選卡片即可核銷；每張套票各扣 1 堂。智能帶入只會在預約明確標示套票時自動選取，不會猜測扣堂。</p>
           <p id="st_packagePaymentWarning" class="hidden rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-2 text-[11px] font-bold text-amber-900"></p>
           <div id="st_packageHistoryHint" class="text-[11px] text-[#6a4f3f] leading-relaxed"></div>
         </div>
@@ -1912,17 +1931,18 @@
       </div>
       <form onsubmit="handleRevertSettlement(event)" class="space-y-3 text-xs">
         <input type="hidden" id="sr_bookingId" />
-        <div class="rounded-2xl bg-amber-50 border border-amber-200 p-3 space-y-1.5">
-          <div class="font-extrabold text-amber-950">回沖內容預覽</div>
+        <div class="rounded-2xl bg-gradient-to-br from-amber-50 to-white border border-amber-200 p-3 space-y-1.5">
+          <div class="font-extrabold text-amber-950">回沖內容預覽（逐列核對）</div>
           <div id="sr_settlementSummary" class="space-y-1 text-amber-950"></div>
-          <p class="text-[10px] leading-relaxed text-amber-900/80">儲值扣抵、可定位套票堂數及本預約使用的優惠券會按原結算退回；現金／轉帳只記錄你填寫的實際退款額。若舊資料無法確定套票 ID，系統會停止，不猜套票。</p>
+          <p class="text-[10px] leading-relaxed text-amber-900/80">儲值扣抵會回補會員餘額；現金／轉帳退款是另一筆實際支出；套票則退回原扣除堂數。若舊資料無法確定套票 ID，系統會停止，不猜套票。</p>
         </div>
         <div>
           <label class="block font-bold text-[#4a382f] mb-1">退回後預約狀態 *</label>
           <select id="sr_targetStatus" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white font-bold"><option value="尚未到來">退回為尚未到來（保留預約）</option><option value="取消">取消預約</option></select>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <div><label class="block font-bold text-[#4a382f] mb-1">實際現金／轉帳退款 ($)</label><input type="number" id="sr_cashRefundAmount" min="0" step="1" value="0" oninput="updateSettlementReversalSummary()" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white" /><p id="sr_cashRefundLimit" class="mt-1 text-[10px] text-[#8b7365]"></p></div>
+          <div class="rounded-xl bg-orange-50 border border-orange-200 px-3 py-2"><div class="text-[10px] font-extrabold text-orange-900">現金退款與儲值回補是兩種不同金流</div><div class="text-[10px] text-orange-800 mt-0.5">下方只填實際交付給客人的現金／轉帳；儲值回補由系統按原結算自動處理。</div></div>
+        <div><label class="block font-bold text-[#4a382f] mb-1">實際現金／轉帳退款 ($)</label><input type="number" id="sr_cashRefundAmount" min="0" step="1" value="0" oninput="updateSettlementReversalSummary()" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white" /><p id="sr_cashRefundLimit" class="mt-1 text-[10px] text-[#8b7365]"></p></div>
           <div><label class="block font-bold text-[#4a382f] mb-1">退款方式</label><select id="sr_refundMethod" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white"><option value="">未退款</option><option value="現金">現金</option><option value="轉帳">轉帳</option></select></div>
         </div>
         <div><label class="block font-bold text-[#4a382f] mb-1">退回原因 *</label><input type="text" id="sr_reason" required maxlength="200" placeholder="例如：誤按完成、顧客取消、服務未執行" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white" /></div>
@@ -4503,8 +4523,9 @@
           )
         : [];
       if (availPkgs.length > 0) {
+        const suggestedPkgIds = getSuggestedSettlePackageIds(b, availPkgs);
         pkgSel.innerHTML = availPkgs.map(p =>
-          `<option value="${esc(p.id)}" ${String(b.usedPackageId || "").split(",").map(x => x.trim()).indexOf(String(p.id)) !== -1 ? "selected" : ""}>${esc(p.name)}（剩餘 ${safeNumber(p.remainingSessions, 0)}/${safeNumber(p.totalSessions, 3)} 堂${p.expiresDate ? `・效期 ${esc(p.expiresDate)}` : ""}）</option>`
+          `<option value="${esc(p.id)}" ${suggestedPkgIds.indexOf(String(p.id)) !== -1 ? "selected" : ""}>${esc(p.name)}（剩餘 ${safeNumber(p.remainingSessions, 0)}/${safeNumber(p.totalSessions, 3)} 堂${p.expiresDate ? `・效期 ${esc(p.expiresDate)}` : ""}）</option>`
         ).join("");
       } else {
         pkgSel.innerHTML = `<option value="">⚠️ 此會員目前無可用套票（請點右上方新增）</option>`;
@@ -4524,6 +4545,33 @@
     function getSettleSelectedPackageIds() {
       const sel = document.getElementById("st_packageId");
       return sel ? Array.from(sel.selectedOptions).map(o => String(o.value || "")).filter(Boolean) : [];
+    }
+
+    function getSuggestedSettlePackageIds(b, availPkgs) {
+      if (!b || !Array.isArray(availPkgs) || !availPkgs.length) return [];
+      const existing = String(b.usedPackageId || "").split(",").map(x => x.trim()).filter(Boolean);
+      const intentText = `${String(b.service || "")} ${String(b.payMethod || "")}`;
+      const explicitIntent = intentText.indexOf("套票") !== -1 || intentText.indexOf("扣堂") !== -1;
+      if (!explicitIntent) return existing.filter(id => availPkgs.some(p => String(p.id) === id));
+      const byName = availPkgs.filter(p => String(p.name || "").trim() && intentText.indexOf(String(p.name).trim()) !== -1).map(p => String(p.id));
+      const ids = existing.filter(id => availPkgs.some(p => String(p.id) === id));
+      return [...new Set([...ids, ...byName])];
+    }
+
+    function smartSelectSettlePackages() {
+      const bkId = document.getElementById("st_bookingId").value;
+      const b = state.bookings.find(x => String(x.id) === String(bkId));
+      const sel = document.getElementById("st_packageId");
+      if (!b || !sel) return;
+      const todayStr = formatTodayStr();
+      const availPkgs = (state.packages || []).filter(p => String(p.customerId) === String(b.customerId) && safeNumber(p.remainingSessions, 0) > 0 && (!p.expiresDate || p.expiresDate >= todayStr));
+      const ids = getSuggestedSettlePackageIds(b, availPkgs);
+      if (!ids.length) return showToast("這筆預約沒有足夠明確的套票標記，為避免誤扣堂請手動選擇", true);
+      Array.from(sel.options).forEach(o => { o.selected = ids.indexOf(String(o.value)) !== -1; });
+      syncSettlePackageCards();
+      onSettlePackageChange();
+      onSettlePayMethodChange();
+      showToast(`已智能帶入 ${ids.length} 張套票，送出前仍可逐張調整`);
     }
 
     function syncSettlePackageCards() {
@@ -4617,12 +4665,14 @@
       }
       const hasPackageAddonCharge = packageIds.length > 0 && finalPrice > 0;
       const rows = [];
-      rows.push(`<div class="flex items-center justify-between gap-2"><span class="text-[#8b7365]">原定項目金額</span><span class="font-extrabold tabular-nums">$${base.toLocaleString()}</span></div>`);
-      if (discount > 0) rows.push(`<div class="flex items-center justify-between gap-2 text-emerald-700"><span>優惠折抵</span><span class="font-extrabold tabular-nums">-$${discount.toLocaleString()}</span></div>`);
-      rows.push(`<div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[#e8dccf]"><span class="font-extrabold text-[#33241d]">${hasPackageAddonCharge ? "套票外加選金額" : "本次結算金額"}</span><span class="text-lg font-extrabold text-[#8c5e43] tabular-nums">$${finalPrice.toLocaleString()}</span></div>`);
-      rows.push(`<div class="flex items-center justify-between gap-2"><span class="text-[#8b7365]">現金／轉帳實收</span><span class="font-extrabold text-emerald-700 tabular-nums">$${cashCollected.toLocaleString()}</span></div>`);
-      if (storedDeducted > 0) rows.push(`<div class="flex items-center justify-between gap-2"><span class="text-[#8b7365]">儲值金扣抵</span><span class="font-extrabold text-sky-700 tabular-nums">-$${storedDeducted.toLocaleString()}</span></div>`);
-      rows.push(`<div class="flex items-center justify-between gap-2"><span class="text-[#8b7365]">付款方式</span><span class="px-2 py-0.5 rounded-full bg-white border border-[#e0d2c3] font-extrabold text-[#4a382f]">${esc(method || "未選擇")}</span></div>`);
+      rows.push(`<div class="settlement-flow-head"><span class="settlement-flow-title">本次結算拆分</span><span class="settlement-flow-badge bg-[#f3ece5] text-[#6a4f3f]">請核對後送出</span></div>`);
+      rows.push(`<div class="settlement-line"><span class="settlement-line-label">原定項目金額</span><span class="settlement-line-value">$${base.toLocaleString()}</span></div>`);
+      if (discount > 0) rows.push(`<div class="settlement-line"><span class="settlement-line-label text-emerald-700">優惠折抵</span><span class="settlement-line-value text-emerald-700">-$${discount.toLocaleString()}</span></div>`);
+      rows.push(`<div class="settlement-line"><span class="settlement-line-label font-extrabold">${hasPackageAddonCharge ? "套票外加選金額" : "本次應結算"}</span><span class="settlement-line-value text-lg text-[#8c5e43]">$${finalPrice.toLocaleString()}</span></div>`);
+      if (storedDeducted > 0) rows.push(`<div class="settlement-line wallet"><span class="settlement-line-label">💳 儲值金扣抵<br><small>從會員餘額扣除</small></span><span class="settlement-line-value">-$${storedDeducted.toLocaleString()}</span></div>`);
+      if (cashCollected > 0) rows.push(`<div class="settlement-line cash"><span class="settlement-line-label">${method === "扣儲值金" ? "💵 不足額現金補收" : "💵 現金／轉帳實收"}<br><small>${method === "扣儲值金" ? "不會再扣會員儲值金" : "列入本次現金流"}</small></span><span class="settlement-line-value">$${cashCollected.toLocaleString()}</span></div>`);
+      if (method === "扣儲值金" && !storedDeducted && !cashCollected) rows.push(`<div class="settlement-line wallet"><span class="settlement-line-label">💳 儲值金扣抵</span><span class="settlement-line-value">$0（未扣款）</span></div>`);
+      rows.push(`<div class="settlement-line"><span class="settlement-line-label">付款方式</span><span class="settlement-line-value"><span class="px-2 py-0.5 rounded-full bg-white border border-[#e0d2c3]">${esc(method || "未選擇")}</span></span></div>`);
       if (packageIds.length) {
         const after = packageIds.map(id => {
           const p = (state.packages || []).find(x => String(x.id) === String(id));
@@ -5138,8 +5188,9 @@
       const note = String(b.note || "");
       const method = String(b.payMethod || "");
       const storedMatch = note.match(/\[儲值扣\$(\d+)/);
+      const recordedCash = getBookingCashCollectedA(b, state.transactions || []);
       const storedRefund = method.indexOf("扣儲值金") !== -1
-        ? (storedMatch ? safeMoney(storedMatch[1], 0) : method.indexOf("+現金") === -1 ? safeMoney(b.finalPrice, 0) : 0)
+        ? (storedMatch ? safeMoney(storedMatch[1], 0) : Math.max(0, safeMoney(b.finalPrice, 0) - recordedCash))
         : 0;
       const ids = new Set(String(b.usedPackageId || "").split(",").map(x => x.trim()).filter(Boolean));
       const pkgTag = /\[套票:([^\]|｜]+)/g;
@@ -5151,10 +5202,10 @@
       const packageExpected = method.indexOf("套票") !== -1 || note.indexOf("[套票:") !== -1 || ids.size > 0;
       const couponCount = String(b.usedCouponId || "").split(",").filter(Boolean).length;
       const cash = Math.max(0, safeMoney(document.getElementById("sr_cashRefundAmount").value, 0));
-      box.innerHTML = `<div>儲值退回：<strong>$${storedRefund.toLocaleString()}</strong></div>
-        <div>套票堂數：<strong>${packageExpected ? (pkgNames.length ? `${esc(pkgNames.join("、"))} 各退回 1 堂` : "由伺服器核對原結算記錄；無法定位將停止") : "無套票扣堂紀錄"}</strong></div>
-        <div>優惠券：<strong>${couponCount ? `${couponCount} 張將釋回` : "無"}</strong></div>
-        <div>本次實際現金／轉帳退款：<strong>$${cash.toLocaleString()}</strong></div>`;
+      box.innerHTML = `<div class="settlement-line wallet"><span class="settlement-line-label">💳 儲值金回補<br><small>系統按原扣抵自動退回會員餘額</small></span><span class="settlement-line-value">+$${storedRefund.toLocaleString()}</span></div>
+        <div class="settlement-line package"><span class="settlement-line-label">🎫 套票堂數回補</span><span class="settlement-line-value">${packageExpected ? (pkgNames.length ? `${esc(pkgNames.join("、"))} 各 +1 堂` : "伺服器核對；無法定位將停止") : "無套票扣堂紀錄"}</span></div>
+        <div class="settlement-line"><span class="settlement-line-label">🎟️ 優惠券釋回</span><span class="settlement-line-value">${couponCount ? `${couponCount} 張` : "無"}</span></div>
+        <div class="settlement-line refund"><span class="settlement-line-label">💵 現金／轉帳實際退款<br><small>只限下方填寫的交付金額</small></span><span class="settlement-line-value">-$${cash.toLocaleString()}</span></div>`;
     }
 
     async function handleRevertSettlement(e) {
