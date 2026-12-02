@@ -892,7 +892,7 @@
               <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#eef7f1] to-[#e4f0e8] border border-emerald-100 flex items-center justify-center text-base shrink-0">💰</div>
               <div class="min-w-0">
                 <div class="text-sm font-extrabold text-[#33241d] leading-tight">帳務</div>
-                <div class="text-[10px] text-[#9b8577] font-semibold">實收＝結算＋儲值／套票現金</div>
+                <div id="financeDataStatus" class="text-[10px] text-[#9b8577] font-semibold">實收＝現金流入－退款（完整期間查詢）</div>
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
@@ -1361,6 +1361,7 @@
       <form onsubmit="handleConfirmSettle(event)" class="space-y-3 text-xs">
         <input type="hidden" id="st_bookingId" />
         <input type="hidden" id="st_basePrice" value="0" />
+        <input type="hidden" id="st_couponPreApplied" value="0" />
 
         <details class="rounded-2xl bg-[#faf6f2] border border-[#ece0d3] overflow-hidden">
           <summary class="p-3 flex items-center justify-between gap-3 cursor-pointer list-none select-none">
@@ -1722,6 +1723,7 @@
       </div>
       <form onsubmit="handleSavePackage(event)" class="space-y-3.5 text-xs">
         <input type="hidden" id="pkg_id" />
+        <input type="hidden" id="pkg_createIfMissing" value="false" />
         <input type="hidden" id="pkg_customerId" />
         <input type="hidden" id="pkg_customerName" />
 
@@ -2168,6 +2170,11 @@
       financeSubTab: "income",
       financePayBreakdownOpen: false,
       financePeriodMode: "month",
+      financeReport: null,
+      financeReportKey: "",
+      financeReportPromise: null,
+      financeReportLoadingKey: "",
+      financeReportToken: 0,
       finListLimits: { income: 40, expense: 40, topup: 40, packages: 40 },
       _finPeriodKey: "",
       expenseFormOpen: false,
@@ -2243,6 +2250,9 @@
       const n = Number(s);
       return Number.isFinite(n) ? n : fallback;
     }
+    function safeMoney(val, fallback = 0) {
+      return Math.round(safeNumber(val, fallback));
+    }
 
     function sanitizeLineDisplayName(raw) {
       if (!raw) return "";
@@ -2298,6 +2308,10 @@
     function getTimeoutForAction(action) {
       const fastActions = ["getAdminDeltaSync", "getSignatureDataAdmin", "getCustomerPortalData"];
       return fastActions.indexOf(action) !== -1 ? 25000 : 55000;
+    }
+
+    function newClientOperationId(prefix = "OP") {
+      return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     }
 
     async function apiPost(payload) {
@@ -2714,7 +2728,18 @@
     function applyAdminSnapshot(snap, fromLocalCache = false) {
       if (!snap || typeof snap !== "object") return false;
       setTimeout(() => bindMoneyInputs(document), 0);
-      if (snap.dataVersion) state.dataVersion = String(snap.dataVersion);
+      if (snap.dataVersion) {
+        const incomingVersion = String(snap.dataVersion);
+        const priorVersion = String(state.dataVersion || "");
+        if (priorVersion && incomingVersion !== priorVersion) {
+          state.financeReport = null;
+          state.financeReportKey = "";
+          state.financeReportPromise = null;
+          state.financeReportLoadingKey = "";
+          state.financeReportToken = (state.financeReportToken || 0) + 1;
+        }
+        state.dataVersion = incomingVersion;
+      }
       if (Object.prototype.hasOwnProperty.call(snap, "snapshotMeta")) state.snapshotMeta = snap.snapshotMeta || null;
       state.webAppUrl = snap.webAppUrl || state.webAppUrl || "";
       if (Object.prototype.hasOwnProperty.call(snap, "analytics")) state.analytics = snap.analytics || null;
@@ -4024,9 +4049,10 @@
       const b = state.bookings.find(x => String(x.id) === String(bookingId));
       if (!b) return;
 
-      const basePrice = safeNumber(b.finalPrice || b.originalPrice, 0);
+      const basePrice = safeMoney(b.finalPrice || b.originalPrice, 0);
       document.getElementById("st_bookingId").value = b.id;
       document.getElementById("st_basePrice").value = basePrice;
+      document.getElementById("st_couponPreApplied").value = String(b.usedCouponId || "");
       document.getElementById("st_basePriceText").textContent = `$${basePrice.toLocaleString()}`;
       document.getElementById("st_bookingSummary").textContent = `${b.date} ${b.startTime} · ${b.customerName}（${b.service || "未指定項目"}）`;
       document.getElementById("st_finalPrice").value = basePrice;
@@ -4063,12 +4089,17 @@
       document.getElementById("st_payMethod").value = defaultPay;
 
       const coupSel = document.getElementById("st_couponId");
+      const preAppliedCouponIds = String(b.usedCouponId || "").split(",").map(x => x.trim()).filter(Boolean);
       const availCoupons = b.customerId
-        ? getVisibleCoupons().filter(cp => cp.status === "可使用" && String(cp.customerId) === String(b.customerId))
+        ? getVisibleCoupons().filter(cp =>
+            (cp.status === "可使用" || preAppliedCouponIds.indexOf(String(cp.couponId)) !== -1) &&
+            String(cp.customerId) === String(b.customerId)
+          )
         : [];
       coupSel.innerHTML = `<option value="">不使用優惠券</option>` + availCoupons.map(cp =>
-        `<option value="${esc(cp.couponId)}" ${String(cp.couponId) === String(b.usedCouponId) ? "selected" : ""}>${esc(cp.title)}（折 $${safeNumber(cp.discountAmount, 0)}）</option>`
+        `<option value="${esc(cp.couponId)}" ${preAppliedCouponIds.indexOf(String(cp.couponId)) !== -1 ? "selected" : ""}>${esc(cp.title)}${preAppliedCouponIds.indexOf(String(cp.couponId)) !== -1 ? "（已於預約折抵）" : `（折 $${safeMoney(cp.discountAmount, 0)}）`}</option>`
       ).join("");
+      coupSel.disabled = preAppliedCouponIds.length > 0;
 
       // 填入該會員可用套票方案
       const pkgSel = document.getElementById("st_packageId");
@@ -4098,11 +4129,17 @@
     }
 
     function onSettleCouponChange() {
-      const basePrice = safeNumber(document.getElementById("st_basePrice").value, 0);
+      const basePrice = safeMoney(document.getElementById("st_basePrice").value, 0);
+      const preApplied = String(document.getElementById("st_couponPreApplied").value || "").trim();
+      if (preApplied) {
+        document.getElementById("st_finalPrice").value = safeMoney(basePrice, 0);
+        onSettlePayMethodChange();
+        return;
+      }
       const couponId = document.getElementById("st_couponId").value;
       const cp = couponId ? getVisibleCoupons().find(x => String(x.couponId) === String(couponId)) : null;
-      const discount = cp ? safeNumber(cp.discountAmount, 0) : 0;
-      document.getElementById("st_finalPrice").value = Math.max(0, basePrice - discount);
+      const discount = cp ? safeMoney(cp.discountAmount, 0) : 0;
+      document.getElementById("st_finalPrice").value = Math.max(0, safeMoney(basePrice, 0) - discount);
       onSettlePayMethodChange();
     }
 
@@ -4154,11 +4191,14 @@
       const bkId = document.getElementById("st_bookingId").value;
       const b = state.bookings.find(x => String(x.id) === String(bkId));
       const cust = b && b.customerId ? state.customers.find(c => String(c.id) === String(b.customerId)) : null;
-      const finalPrice = safeNumber(document.getElementById("st_finalPrice").value, 0);
+      const finalPrice = safeMoney(document.getElementById("st_finalPrice").value, 0);
 
-      const hasBookingPackages = !!(b && String(b.usedPackageId || "").split(",").map(x => x.trim()).filter(Boolean).length);
-      pkgBox.classList.toggle("hidden", method !== "三堂套票" && !hasBookingPackages);
-      if (method === "三堂套票" || hasBookingPackages) {
+      const pkgSel = document.getElementById("st_packageId");
+      pkgBox.classList.toggle("hidden", method !== "三堂套票");
+      if (method !== "三堂套票" && pkgSel) {
+        Array.from(pkgSel.options).forEach(o => { o.selected = false; });
+      }
+      if (method === "三堂套票") {
         onSettlePackageChange();
       }
 
@@ -4197,13 +4237,12 @@
       e.preventDefault();
       const bkId = document.getElementById("st_bookingId").value;
       const method = document.getElementById("st_payMethod").value;
-      const finalPrice = safeNumber(document.getElementById("st_finalPrice").value, 0);
+      const finalPrice = safeMoney(document.getElementById("st_finalPrice").value, 0);
       const splitCashFallback = document.getElementById("st_splitCashFallback").checked;
       const selectedPackageIds = Array.from(document.getElementById("st_packageId").selectedOptions).map(o => o.value).filter(Boolean);
       const b = state.bookings.find(x => String(x.id) === String(bkId));
-      const savedPackageIds = b ? String(b.usedPackageId || "").split(",").map(x => x.trim()).filter(Boolean) : [];
-      // 若結算視窗沒有可選值，沿用預約建立時保存的多張套票，避免加購服務使套票被漏送。
-      const packageId = (selectedPackageIds.length ? selectedPackageIds : savedPackageIds).join(",");
+      // 多選清空代表明確不核銷；不回退舊預約保存的套票 ID。
+      const packageId = selectedPackageIds.join(",");
       const cust = b && b.customerId ? state.customers.find(c => String(c.id) === String(b.customerId)) : null;
 
       if (method === "扣儲值金") {
@@ -4216,9 +4255,12 @@
         if (!cust) return showToast("非會員散客無法使用三堂套票", true);
         if (!packageId) return showToast("請先選擇或新增三堂套票方案", true);
       }
+      if (packageId && method !== "三堂套票") {
+        return showToast("目前不支援同一筆預約同時核銷套票並收取現金／轉帳；請改用單一付款方式，避免重複收款。", true);
+      }
       const settleSummary = [
         b ? `${b.customerName}｜${b.date} ${b.startTime}` : "",
-        `實收 $${finalPrice.toLocaleString()}`,
+        method === "三堂套票" ? `服務標價 $${finalPrice.toLocaleString()}（套票核銷，本次現金／轉帳／儲值實收 $0）` : `實收 $${finalPrice.toLocaleString()}`,
         `付款：${method}${packageId ? `（核銷 ${packageId.split(",").filter(Boolean).length} 張套票、各1堂）` : ""}`
       ].filter(Boolean).join("\n");
       if (!confirm(`請再次確認完成結算：\n\n${settleSummary}\n\n確定後將入帳／扣堂，預約標記為已完成。`)) return;
@@ -4233,8 +4275,8 @@
           payload: {
             bookingId: bkId,
             payMethod: method,
-            usedCouponId: document.getElementById("st_couponId").value,
-            packageId: packageId || ((b && b.usedPackageId) || ""),
+            usedCouponId: document.getElementById("st_couponPreApplied").value || document.getElementById("st_couponId").value || "",
+            packageId: packageId,
             splitCashFallback: method === "扣儲值金" ? splitCashFallback : false,
             finalPrice,
             note: document.getElementById("st_note").value.trim()
@@ -4871,12 +4913,12 @@
       let discount = 0;
       (state.selectedBookingCouponIds || []).forEach(id => {
         const cp = getVisibleCoupons().find(c => String(c.couponId) === String(id));
-        if (cp) discount += safeNumber(cp.discountAmount, 0);
+        if (cp) discount += safeMoney(cp.discountAmount, 0);
       });
       const hidCoupon = document.getElementById("bk_usedCouponId");
       if (!(state.selectedBookingCouponIds || []).length && hidCoupon && hidCoupon.value) {
         const cp = getVisibleCoupons().find(c => String(c.couponId) === String(hidCoupon.value));
-        if (cp) discount = safeNumber(cp.discountAmount, 0);
+        if (cp) discount = safeMoney(cp.discountAmount, 0);
       }
 
       const pkgIds = getSelectedBookingPackageIds();
@@ -4884,14 +4926,14 @@
       const pkgDur = pkgs.reduce((sum, pkg) => sum + getPackageDurationMinutes(pkg), 0);
       const pkgLabel = pkgs.map(pkg => `${pkg.name}（套票扣1堂）`).join(" + ");
 
-      const itemsPrice = selectedItems.reduce((s, i) => s + safeNumber(i.price, 0), 0);
+      const itemsPrice = selectedItems.reduce((s, i) => s + safeMoney(i.price, 0), 0);
       const itemsDur = selectedItems.reduce((s, i) => s + safeNumber(i.duration, 0), 0);
       const namesParts = [];
       if (pkgLabel) namesParts.push(pkgLabel);
       selectedItems.forEach(i => namesParts.push(getCatalogDisplayName(i)));
 
       // package free; add-ons priced
-      const totalP = Math.max(0, itemsPrice - discount);
+      const totalP = Math.max(0, safeMoney(itemsPrice - discount, 0));
       const totalD = (pkgDur + itemsDur) || (pkgs.length ? pkgDur : 60) || 60;
 
       if (overwriteFields && (selectedItems.length > 0 || pkgs.length)) {
@@ -5089,7 +5131,7 @@
       const currentPkgId = (document.getElementById("bk_packageId") && document.getElementById("bk_packageId").value) || "";
       const pkgIdVal = currentPkgId || (prevBooking && prevStatus === "已完成" ? String(prevBooking.usedPackageId || "") : "");
       // 編輯時只修改預估金額；已完成預約改回未完成則由後端先退回原結算資料。
-      let finalPrice = safeNumber(document.getElementById("bk_finalPrice").value, 0);
+      let finalPrice = safeMoney(document.getElementById("bk_finalPrice").value, 0);
       if (!prevBooking && payMethod === "三堂套票") finalPrice = 0;
 
       // 套票剩餘堂數檢查
@@ -5165,6 +5207,21 @@
         forceBlocked = true;
       }
 
+      let cashRefundAmount = 0;
+      let refundMethod = "";
+      if (isRevertingCompleted && prevBooking) {
+        const maxCash = getBookingCashCollectedA(prevBooking, state.transactions || []);
+        if (maxCash > 0) {
+          const rawRefund = prompt(`此預約已完成。請輸入實際退還的現金／轉帳金額（上限 $${maxCash}；未退款請輸入 0）：`, "0");
+          if (rawRefund === null) return;
+          cashRefundAmount = safeMoney(rawRefund, -1);
+          if (cashRefundAmount < 0 || cashRefundAmount > maxCash) return showToast(`退款金額需介於 $0 至 $${maxCash}`, true);
+          if (cashRefundAmount > 0) {
+            refundMethod = prompt("請輸入退款方式：現金 或 轉帳", "現金");
+            if (["現金", "轉帳"].indexOf(String(refundMethod || "").trim()) === -1) return showToast("退款方式僅接受「現金」或「轉帳」", true);
+          }
+        }
+      }
       const payload = {
         id: bookingId,
         customerId,
@@ -5185,6 +5242,8 @@
         usedCouponId: isRevertingCompleted ? "" : (prevBooking ? (prevBooking.usedCouponId || "") :
           ((typeof getSelectedBookingCouponIds === "function" ? getSelectedBookingCouponIds() : (document.getElementById("bk_usedCouponId") ? document.getElementById("bk_usedCouponId").value : "")) || "")),
         usedPackageId: isRevertingCompleted ? "" : pkgIdVal,
+        cashRefundAmount,
+        refundMethod,
         forceBlocked
       };
       const btn = document.getElementById("bk_submitBtn");
@@ -5267,7 +5326,20 @@
       if (!bkId || !confirm("確定要刪除此筆預約嗎？")) return;
       try {
         setLoading(true, "刪除預約中...");
-        const snap = await apiPost({ action: "deleteBookingAdmin", password: state.adminPassword, bookingId: bkId });
+        const booking = state.bookings.find(x => String(x.id) === String(bkId));
+        let cashRefundAmount = 0, refundMethod = "";
+        if (booking && booking.status === "已完成") {
+          const maxCash = getBookingCashCollectedA(booking, state.transactions || []);
+          const raw = prompt(`此預約已完成。請輸入實際退還現金／轉帳金額（上限 $${maxCash}；未實際退現請輸入 0）：`, "0");
+          if (raw === null) return;
+          cashRefundAmount = safeMoney(raw, -1);
+          if (cashRefundAmount < 0 || cashRefundAmount > maxCash) return showToast(`退款金額需介於 $0 至 $${maxCash}`, true);
+          if (cashRefundAmount > 0) {
+            refundMethod = prompt("請輸入退款方式：現金 或 轉帳", "現金");
+            if (["現金", "轉帳"].indexOf(String(refundMethod || "").trim()) === -1) return showToast("退款方式僅接受「現金」或「轉帳」", true);
+          }
+        }
+        const snap = await apiPost({ action: "deleteBookingAdmin", password: state.adminPassword, bookingId: bkId, cashRefundAmount, refundMethod });
         await ensureSnapshotFresh(snap, { expectBookingGone: bkId });
         closeBookingModal();
         showToast("已刪除預約");
@@ -6082,8 +6154,12 @@
       document.getElementById("pkg_memberSubtitle").textContent = `會員：${cname}`;
       const titleEl = document.getElementById("pkg_modalTitle");
       const existing = packageId ? (state.packages || []).find(p => String(p.id) === String(packageId)) : null;
-      document.getElementById("pkg_id").value = existing ? existing.id : "";
+      document.getElementById("pkg_id").value = existing ? existing.id : newClientOperationId("PKG");
+      document.getElementById("pkg_createIfMissing").value = existing ? "false" : "true";
       if (titleEl) titleEl.textContent = existing ? "🎫 編輯會員套票" : "🎫 新增會員套票";
+      ["pkg_totalSessions", "pkg_usedSessions", "pkg_price", "pkg_paid", "pkg_paidAmount", "pkg_payMethod", "pkg_categorySelect", "pkg_itemSelect"].forEach(id => {
+        const el = document.getElementById(id); if (el) el.disabled = !!existing;
+      });
 
       if (existing) {
         const existName = existing.name || "";
@@ -6136,7 +6212,7 @@
       const payMethod = document.getElementById("pkg_payMethod").value || (paid ? "現金" : "未收款");
       const rawNote = document.getElementById("pkg_note").value.trim();
       const payTag = paid
-        ? `已收款｜實收$${paidAmount || safeNumber(document.getElementById("pkg_price").value, 0)}｜收款方式：${payMethod}`
+        ? `已收款｜實收$${paidAmount}｜收款方式：${payMethod}`
         : `未收款｜收款方式：未收款`;
       const note = rawNote ? `${payTag}｜${rawNote}` : payTag;
       try {
@@ -6147,6 +6223,7 @@
           password: state.adminPassword,
           payload: {
             id: document.getElementById("pkg_id").value || "",
+            createIfMissing: document.getElementById("pkg_createIfMissing").value === "true",
             customerId,
             customerName,
             category: (document.getElementById("pkg_categorySelect") && document.getElementById("pkg_categorySelect").value) || "",
@@ -6157,11 +6234,12 @@
             expiresDate: document.getElementById("pkg_expiresDate").value || "",
             note,
             paid: paid,
-            paidAmount: paidAmount > 0 ? paidAmount : safeNumber(document.getElementById("pkg_price").value, 0),
+            paidAmount: paid ? paidAmount : 0,
             payMethod: payMethod,
             splitCashFallback: !!(document.getElementById("pkg_splitCashFallback") && document.getElementById("pkg_splitCashFallback").checked)
           }
         });
+        const wasNewPackage = document.getElementById("pkg_createIfMissing").value === "true";
         applyAdminSnapshot(snap);
         closePackageModal();
         if (!document.getElementById("settleModal").classList.contains("hidden")) {
@@ -6173,7 +6251,7 @@
         }
         if (state.financeSubTab === "packages") renderPackagesFinanceList();
         if (typeof renderFinanceTab === "function") renderFinanceTab();
-        showToast(document.getElementById("pkg_id").value ? "已更新套票方案" : "已新增會員套票方案");
+        showToast(wasNewPackage ? "已新增會員套票方案" : "已更新套票方案");
       } catch (err) {
         showToast(err.message || "儲存套票失敗", true);
       } finally {
@@ -6768,6 +6846,11 @@
           </div>
           <p class="text-xs text-[#7c6557] mb-3">目前餘額：<strong class="text-[#8c5e43]">$${safeNumber(cust.balance, 0).toLocaleString()}</strong></p>
           <form onsubmit="submitTopUpForm(event, '${escJs(cust.id)}')" class="space-y-3 text-xs">
+            <input type="hidden" id="tu_operationId" value="${esc(newClientOperationId("TOPUP"))}" />
+            <div>
+              <label class="block font-bold mb-1">實際收款方式 *</label>
+              <select id="tu_paymentMethod" required class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white"><option value="現金">現金</option><option value="轉帳">轉帳</option></select>
+            </div>
             <div>
               <label class="block font-bold mb-1">實收現金／轉帳金額 ($)*</label>
               <input type="number" id="tu_cashPaid" required min="0" value="0" inputmode="decimal" class="money-input w-full px-3 py-2 rounded-xl border border-[#decbb9]" />
@@ -6794,6 +6877,7 @@
           </div>
           <p class="text-xs text-[#7c6557] mb-3">目前可退餘額：<strong class="text-[#8c5e43]">$${safeNumber(cust.balance, 0).toLocaleString()}</strong></p>
           <form onsubmit="submitRefundTopUpForm(event, '${escJs(cust.id)}')" class="space-y-3 text-xs">
+            <input type="hidden" id="rf_operationId" value="${esc(newClientOperationId("REFUND"))}" />
             <div>
               <label class="block font-bold mb-1">扣除儲值點數 ($)*</label>
               <input type="number" id="rf_points" required min="1" max="${safeNumber(cust.balance, 0)}" class="w-full px-3 py-2 rounded-xl border border-[#decbb9]" />
@@ -6802,9 +6886,11 @@
               <label class="block font-bold mb-1">實際退還現金 ($)*</label>
               <input type="number" id="rf_cash" required min="0" class="w-full px-3 py-2 rounded-xl border border-[#decbb9]" />
             </div>
-            <label class="flex items-center gap-1.5 text-[#4a382f] cursor-pointer">
-              <input type="checkbox" id="rf_recordExpense" checked /> 同步計入「營運支出」
-            </label>
+            <div>
+              <label class="block font-bold mb-1">實際退款方式（現金退款大於 $0 時必選）</label>
+              <select id="rf_paymentMethod" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white"><option value="現金">現金</option><option value="轉帳">轉帳</option></select>
+            </div>
+            <div class="rounded-xl bg-amber-50 border border-amber-200 p-2 text-[10px] text-amber-900">現金退款上限依歷史儲值實收／點數比例計算，避免把贈點當作現金退還。退款以負向現金流記錄，不要再手動新增同一筆退款支出。</div>
             <div>
               <label class="block font-bold mb-1">退款原因備註</label>
               <input type="text" id="rf_note" placeholder="例如：搬家申請退儲值" class="w-full px-3 py-2 rounded-xl border border-[#decbb9]" />
@@ -6863,8 +6949,10 @@
           password: state.adminPassword,
           payload: {
             customerId,
-            cashPaid: safeNumber(document.getElementById("tu_cashPaid").value, 0),
-            bonusPoints: safeNumber(document.getElementById("tu_bonusPoints").value, 0),
+            operationId: document.getElementById("tu_operationId").value,
+            paymentMethod: document.getElementById("tu_paymentMethod").value,
+            cashPaid: safeMoney(document.getElementById("tu_cashPaid").value, 0),
+            bonusPoints: safeMoney(document.getElementById("tu_bonusPoints").value, 0),
             note: document.getElementById("tu_note").value.trim()
           }
         });
@@ -6892,9 +6980,10 @@
           password: state.adminPassword,
           payload: {
             customerId,
-            refundPoints: safeNumber(document.getElementById("rf_points").value, 0),
-            refundCash: safeNumber(document.getElementById("rf_cash").value, 0),
-            recordExpense: document.getElementById("rf_recordExpense").checked,
+            operationId: document.getElementById("rf_operationId").value,
+            paymentMethod: document.getElementById("rf_paymentMethod").value,
+            refundPoints: safeMoney(document.getElementById("rf_points").value, 0),
+            refundCash: safeMoney(document.getElementById("rf_cash").value, 0),
             note: document.getElementById("rf_note").value.trim()
           }
         });
@@ -7404,20 +7493,110 @@
           pm.indexOf("現金") === -1 && pm.indexOf("轉帳") === -1 && pm.indexOf("儲值") === -1) return 0;
       return safeNumber(b && b.finalPrice, 0);
     }
-    function getBookingCashIncomeA(b) {
+    function getBookingCashIncomeA(b, transactions = []) {
+      const bookingId = String((b && b.id) || "");
+      if (bookingId && (transactions || []).some(t => String(t.bookingId || "") === bookingId && String(t.type || "") === "服務收款")) return 0;
       const pm = String((b && b.payMethod) || "");
       if (pm === "扣儲值金" || pm === "儲值金扣除") return 0;
+      if (pm.indexOf("扣儲值金+現金") !== -1) {
+        const note = String((b && b.note) || "");
+        const cashMatch = note.match(/補現金\$(\d+)/);
+        return cashMatch ? safeMoney(cashMatch[1], 0) : 0;
+      }
       if (pm.indexOf("扣儲值金") !== -1) return 0;
       if (pm === "三堂套票" || pm === "套票扣堂" || pm === "套票(扣堂)") return 0;
       if ((pm.indexOf("三堂套票") !== -1 || pm.indexOf("套票扣堂") !== -1) &&
           pm.indexOf("現金") === -1 && pm.indexOf("轉帳") === -1) return 0;
       return safeNumber(b && b.finalPrice, 0);
     }
-    function transactionCountsAsCashA(t) {
+    function getBookingCashCollectedA(b, transactions = []) {
+      const bookingId = String((b && b.id) || "");
+      const settlementMatch = String((b && b.note) || "").match(/\[結算ID:([^\]]+)\]/);
+      const settlementId = settlementMatch ? String(settlementMatch[1] || "").trim() : "";
+      const receipt = (transactions || []).find(t => String(t.bookingId || "") === bookingId && String(t.type || "") === "服務收款" &&
+        (!settlementId || String(t.sourceId || "").includes(`:SETTLE:${settlementId}:RECEIPT`)));
+      if (receipt) return Math.max(0, safeMoney(receipt.cashPaid, 0));
+      return Math.max(0, getBookingCashIncomeA(b, []));
+    }
+    function matchLegacyRefundExpensesA(transactions, expenses) {
+      const matchedTransactions = new Set();
+      const usedExpenseIndexes = new Set();
+      (transactions || []).forEach(t => {
+        if (String(t && t.type || "") !== "退儲值金" || safeMoney(t && t.cashPaid, 0) >= 0) return;
+        const date = String(t.time || "").slice(0, 10);
+        const amount = Math.abs(safeMoney(t.cashPaid, 0));
+        const name = String(t.customerName || "").trim();
+        const expenseIndex = (expenses || []).findIndex((ex, index) =>
+          !usedExpenseIndexes.has(index) && String(ex.category || "").trim() === "退儲值退款" &&
+          String(ex.date || "").slice(0, 10) === date && safeMoney(ex.amount, 0) === amount &&
+          (!name || String(ex.note || "").includes(name))
+        );
+        if (expenseIndex !== -1) {
+          usedExpenseIndexes.add(expenseIndex);
+          matchedTransactions.add(t);
+        }
+      });
+      return matchedTransactions;
+    }
+    function transactionCountsAsCashA(t, expenses = [], matchedLegacyRefundTransactions = null) {
       const type = String((t && t.type) || "");
-      const cash = safeNumber(t && t.cashPaid, 0);
+      const cash = safeMoney(t && t.cashPaid, 0);
       if (cash === 0) return false;
-      return type === "儲值入帳" || type === "套票售出" || type === "消費扣儲值" || type === "消費退回現金";
+      if (type === "退儲值金" && cash < 0) {
+        const paired = matchedLegacyRefundTransactions instanceof Set
+          ? matchedLegacyRefundTransactions.has(t)
+          : (expenses || []).some(ex => String(ex.category || "").trim() === "退儲值退款" && String(ex.date || "").slice(0, 10) === String(t.time || "").slice(0, 10) && safeMoney(ex.amount, 0) === Math.abs(cash) && (!String(t.customerName || "").trim() || String(ex.note || "").includes(String(t.customerName || "").trim())));
+        if (paired) return false;
+      }
+      return ["儲值入帳", "套票售出", "服務收款", "消費退回現金", "退儲值金"].includes(type);
+    }
+    function getNetPackageSessionsA(periodTransactions, completedBookings) {
+      const packageMovementBookingIds = new Set((periodTransactions || [])
+        .filter(t => (t.type === "套票扣堂" || t.type === "套票退回") && t.bookingId)
+        .map(t => String(t.bookingId)));
+      const legacyPackageMovements = (periodTransactions || []).filter(t => t.type === "套票扣堂" && !t.bookingId);
+      (completedBookings || []).forEach(b => {
+        if (String(b.payMethod || "").indexOf("套票") === -1 || packageMovementBookingIds.has(String(b.id || ""))) return;
+        const idx = legacyPackageMovements.findIndex(t =>
+          (b.customerId ? String(t.customerId || "") === String(b.customerId) : (!b.customerName || String(t.customerName || "") === String(b.customerName))) &&
+          String(t.time || "").slice(0, 10) === String(b.date || "").slice(0, 10) &&
+          (!b.service || String(t.note || "").indexOf(String(b.service)) !== -1)
+        );
+        if (idx !== -1) {
+          packageMovementBookingIds.add(String(b.id || ""));
+          legacyPackageMovements.splice(idx, 1);
+        }
+      });
+      let netSessions = 0;
+      (periodTransactions || []).forEach(t => {
+        if (t.type === "套票扣堂") netSessions += 1;
+        if (t.type === "套票退回") netSessions -= 1;
+      });
+      (completedBookings || []).forEach(b => {
+        if (String(b.payMethod || "").indexOf("套票") !== -1 && !packageMovementBookingIds.has(String(b.id || ""))) {
+          netSessions += Math.max(1, String(b.usedPackageId || "").split(",").filter(Boolean).length);
+        }
+      });
+      return { netSessions, packageMovementBookingIds };
+    }
+    function getBookingPaymentBreakdown(b) {
+      const pm = String((b && b.payMethod) || "");
+      const total = safeMoney(b && b.finalPrice, 0);
+      if (pm.indexOf("扣儲值金+現金") !== -1) {
+        const note = String((b && b.note) || "");
+        const storedMatch = note.match(/儲值扣\$(\d+)/);
+        const cashMatch = note.match(/補現金\$(\d+)/);
+        return {
+          stored: storedMatch ? safeMoney(storedMatch[1], 0) : 0,
+          cash: cashMatch ? safeMoney(cashMatch[1], 0) : 0,
+          transfer: 0,
+          total
+        };
+      }
+      if (pm.indexOf("扣儲值金") !== -1) return { stored: total, cash: 0, transfer: 0, total };
+      if (pm.indexOf("轉帳") !== -1) return { stored: 0, cash: 0, transfer: total, total };
+      if (pm.indexOf("現金") !== -1) return { stored: 0, cash: total, transfer: 0, total };
+      return { stored: 0, cash: 0, transfer: 0, total };
     }
     function toggleExpenseForm() {
       state.expenseFormOpen = !state.expenseFormOpen;
@@ -7443,20 +7622,27 @@
     }
 
 
-    function exportFinanceCsv() {
+    async function exportFinanceCsv() {
+      try { await ensureFinanceReport(); } catch (_) { return showToast("完整帳務載入失敗，請稍後重試", true); }
+      const report = state.financeReport || {};
+      const csvTransactions = report.transactions || [];
+      const csvExpenses = report.expenses || [];
+      const matchedLegacyRefundTransactions = matchLegacyRefundExpensesA(csvTransactions, csvExpenses);
       const isYear = state.financePeriodMode === "year";
       const targetYm = document.getElementById("financeMonthPicker").value || formatTodayStr().slice(0, 7);
       const targetYear = (document.getElementById("financeYearPicker").value || targetYm.slice(0, 4));
       const periodPrefix = isYear ? targetYear : targetYm;
-      const rows = [["類型", "時間", "會員", "項目", "付款方式", "金額", "備註"]];
-      (state.bookings || []).filter(b => isStrictCompletedStatus(b.status) && String(b.date || "").startsWith(periodPrefix)).forEach(b => {
-        rows.push(["服務結算", `${b.date || ""} ${b.startTime || ""}`, b.customerName || "", b.service || "", b.payMethod || "", String(safeNumber(b.finalPrice, 0)), b.note || ""]);
+      const rows = [["類型", "時間", "會員", "項目", "付款方式", "現金流（退款為負）", "儲值餘額增減", "備註"]];
+      (report.bookings || []).filter(b => isStrictCompletedStatus(b.status) && String(b.date || "").startsWith(periodPrefix)).forEach(b => {
+        const cashFallback = getBookingCashIncomeA(b, csvTransactions);
+        rows.push(["完成預約", `${b.date || ""} ${b.startTime || ""}`, b.customerName || "", b.service || "", b.payMethod || "", String(cashFallback), "", b.note || ""]);
       });
-      (state.transactions || []).filter(t => String(t.time || "").startsWith(periodPrefix)).forEach(t => {
-        rows.push([t.type || "異動", t.time || "", t.customerName || "", "", "", String(safeNumber(t.cashPaid, 0) || safeNumber(t.pointsChange, 0)), t.note || ""]);
+      csvTransactions.filter(t => String(t.time || "").startsWith(periodPrefix)).forEach(t => {
+        const cashFlow = transactionCountsAsCashA(t, csvExpenses, matchedLegacyRefundTransactions) ? safeMoney(t.cashPaid, 0) : 0;
+        rows.push([t.type || "異動", t.time || "", t.customerName || "", "", t.paymentMethod || "未分類", String(cashFlow), String(safeMoney(t.pointsChange, 0)), t.note || ""]);
       });
-      (state.expenses || []).filter(ex => String(ex.date || "").startsWith(periodPrefix)).forEach(ex => {
-        rows.push(["營運支出", ex.date || "", "", ex.category || "", "", String(-Math.abs(safeNumber(ex.amount, 0))), ex.note || ""]);
+      csvExpenses.filter(ex => String(ex.date || "").startsWith(periodPrefix)).forEach(ex => {
+        rows.push(["營運支出", ex.date || "", "", ex.category || "", "", String(-Math.abs(safeMoney(ex.amount, 0))), "", ex.note || ""]);
       });
       const escCsv = (v) => {
         const s = String(v ?? "");
@@ -7474,18 +7660,66 @@
       showToast("已匯出 " + periodPrefix + " 帳務 CSV");
     }
 
+    function getFinanceRangeSelection() {
+      const isYear = state.financePeriodMode === "year";
+      const targetYm = document.getElementById("financeMonthPicker").value || formatTodayStr().slice(0, 7);
+      const targetYear = document.getElementById("financeYearPicker").value || targetYm.slice(0, 4);
+      return isYear
+        ? { key: `${targetYear}-YEAR`, from: `${targetYear}-01-01`, to: `${targetYear}-12-31` }
+        : { key: targetYm, from: `${targetYm}-01`, to: `${targetYm}-${String(new Date(Number(targetYm.slice(0,4)), Number(targetYm.slice(5,7)), 0).getDate()).padStart(2,"0")}` };
+    }
+
+    async function ensureFinanceReport() {
+      const range = getFinanceRangeSelection();
+      if (state.financeReportKey === range.key && state.financeReport) return state.financeReport;
+      if (state.financeReportLoadingKey === range.key && state.financeReportPromise) return state.financeReportPromise;
+      state.financeReportLoadingKey = range.key;
+      const status = document.getElementById("financeDataStatus");
+      if (status) status.textContent = "正在讀取完整期間帳務…";
+      const requestToken = (state.financeReportToken || 0) + 1;
+      state.financeReportToken = requestToken;
+      const promise = apiPost({ action: "getFinanceReportAdmin", password: state.adminPassword, rangeFrom: range.from, rangeTo: range.to })
+        .then(report => {
+          if (requestToken !== state.financeReportToken) return ensureFinanceReport();
+          state.financeReport = report;
+          state.financeReportKey = range.key;
+          state.financeReportLoadingKey = "";
+          state.financeReportPromise = null;
+          if (status) status.textContent = `完整期間帳務 · ${range.from} 至 ${range.to}`;
+          renderFinanceTab();
+          return report;
+        })
+        .catch(err => {
+          if (requestToken !== state.financeReportToken) return ensureFinanceReport();
+          state.financeReportLoadingKey = "";
+          state.financeReportPromise = null;
+          if (status) status.textContent = `完整期間讀取失敗：${err.message || "請重試"}`;
+          throw err;
+        });
+      state.financeReportPromise = promise;
+      return promise;
+    }
+
     function renderFinanceTab() {
       const isYear = state.financePeriodMode === "year";
       const targetYm = document.getElementById("financeMonthPicker").value || formatTodayStr().slice(0, 7);
       const targetYear = (document.getElementById("financeYearPicker").value || targetYm.slice(0, 4));
       const periodPrefix = isYear ? targetYear : targetYm;
+      const selectedRange = getFinanceRangeSelection();
+      const reportReady = state.financeReportKey === selectedRange.key && !!state.financeReport;
+      if (!reportReady && state.adminPassword) ensureFinanceReport().catch(() => {});
+      const report = reportReady ? state.financeReport : null;
+      const financeBookings = report ? (report.bookings || []) : state.bookings;
+      const financeTransactions = report ? (report.transactions || []) : state.transactions;
+      const financeExpenses = report ? (report.expenses || []) : state.expenses;
+      const matchedLegacyRefundTransactions = matchLegacyRefundExpensesA(financeTransactions, financeExpenses);
       if (state._finPeriodKey !== periodPrefix) {
         state._finPeriodKey = periodPrefix;
         state.finListLimits = { income: 40, expense: 40, topup: 40, packages: 40 };
       }
       const q = (document.getElementById("financeSearchInput").value || "").trim().toLowerCase();
 
-      const completedInPeriod = state.bookings
+      const completedInPeriod = financeBookings
         .filter(b => isStrictCompletedStatus(b.status) && String(b.date || "").startsWith(periodPrefix))
         .sort((a, b) => `${b.date} ${b.startTime}`.localeCompare(`${a.date} ${a.startTime}`));
 
@@ -7493,10 +7727,10 @@
       const uniqueCustCount = new Set(completedInPeriod.map(b => b.customerId || b.customerName || b.id)).size;
 
       // A 現金口：預約當場實收 + 異動實收（儲值入帳／套票售出／混合補現）
-      const bookingCashA = completedInPeriod.reduce((s, b) => s + getBookingCashIncomeA(b), 0);
-      const txCashA = (state.transactions || []).reduce((s, t) => {
+      const bookingCashA = completedInPeriod.reduce((s, b) => s + getBookingCashIncomeA(b, financeTransactions), 0);
+      const txCashA = (financeTransactions || []).reduce((s, t) => {
         if (!String(t.time || "").startsWith(periodPrefix)) return s;
-        if (!transactionCountsAsCashA(t)) return s;
+        if (!transactionCountsAsCashA(t, financeExpenses, matchedLegacyRefundTransactions)) return s;
         return s + safeNumber(t.cashPaid, 0);
       }, 0);
       const serviceRev = bookingCashA + txCashA;
@@ -7505,11 +7739,11 @@
       const totalServiceValue = completedInPeriod.reduce((s, b) => s + getBookingServiceValueB(b), 0);
       const avgTicket = periodVisits > 0 ? Math.round(totalServiceValue / periodVisits) : 0;
 
-      const topupCashInPeriod = state.transactions
+      const topupCashInPeriod = financeTransactions
         .filter(t => String(t.time || "").startsWith(periodPrefix) && t.type === "儲值入帳")
         .reduce((s, t) => s + Math.max(0, safeNumber(t.cashPaid, 0)), 0);
 
-      const packageCashInPeriod = state.transactions
+      const packageCashInPeriod = financeTransactions
         .filter(t => String(t.time || "").startsWith(periodPrefix) && t.type === "套票售出")
         .reduce((s, t) => s + Math.max(0, safeNumber(t.cashPaid, 0)), 0);
 
@@ -7520,7 +7754,7 @@
       const pkgLabelEl = document.getElementById("finPackageLabel");
       if (pkgLabelEl) pkgLabelEl.textContent = isYear ? `${targetYear}年套票收入` : "當月套票收入";
 
-      const periodExpenses = state.expenses
+      const periodExpenses = financeExpenses
         .filter(ex => String(ex.date || "").startsWith(periodPrefix))
         .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
       const totalPeriodExp = periodExpenses.reduce((s, ex) => s + safeNumber(ex.amount, 0), 0);
@@ -7541,23 +7775,36 @@
       document.getElementById("finMonthNet").className = `text-lg font-extrabold mt-1 tabular-nums ${net >= 0 ? "text-emerald-700" : "text-[#b42318]"}`;
       document.getElementById("finTotalBalance").textContent = `$${totalAllBalance.toLocaleString()}`;
 
-      // 付款方式分項（純前端聚合，不額外讀取）
-      const payAgg = { "現金": 0, "轉帳": 0, "扣儲值金": 0, "三堂套票": 0, "其他": 0 };
-      completedInPeriod.forEach(b => {
-        const pm = String(b.payMethod || "現金");
-        let key = "其他";
-        if (pm.indexOf("三堂套票") !== -1 || pm.indexOf("套票") !== -1) key = "三堂套票";
-        else if (pm.indexOf("扣儲值金") !== -1) key = "扣儲值金";
-        else if (pm.indexOf("轉帳") !== -1) key = "轉帳";
-        else if (pm.indexOf("現金") !== -1) key = "現金";
-        const amt = key === "三堂套票" ? 0 : safeNumber(b.finalPrice, 0);
-        payAgg[key] = (payAgg[key] || 0) + (key === "扣儲值金" ? safeNumber(b.finalPrice, 0) : (key === "三堂套票" ? 1 : amt));
+      // 付款拆分以交易明細為主：服務收款、儲值／套票銷售、退款、儲值扣抵與套票核銷分開統計。
+      const payAgg = { cash: 0, transfer: 0, other: 0, stored: 0, packageSessions: 0, refunds: 0 };
+      const periodTransactions = financeTransactions.filter(t => String(t.time || "").startsWith(periodPrefix));
+      const receiptBookingIds = new Set(periodTransactions.filter(t => t.type === "服務收款" && t.bookingId).map(t => String(t.bookingId)));
+      const packageSessionReport = getNetPackageSessionsA(periodTransactions, completedInPeriod);
+      payAgg.packageSessions = packageSessionReport.netSessions;
+      periodTransactions.forEach(t => {
+        const type = String(t.type || "");
+        const amount = safeMoney(t.cashPaid, 0);
+        const method = String(t.paymentMethod || "");
+        if (["服務收款", "儲值入帳", "套票售出"].includes(type) && amount !== 0) {
+          if (method.indexOf("轉帳") !== -1) payAgg.transfer += amount;
+          else if (method.indexOf("現金") !== -1) payAgg.cash += amount;
+          else payAgg.other += amount;
+        }
+        if (["退儲值金", "消費退回現金"].includes(type) && amount < 0) {
+          payAgg.refunds += Math.abs(amount);
+          if (method.indexOf("轉帳") !== -1) payAgg.transfer += amount;
+          else if (method.indexOf("現金") !== -1) payAgg.cash += amount;
+          else payAgg.other += amount;
+        }
+        if (type === "消費扣儲值" || (type === "套票售出" && method.indexOf("儲值") !== -1)) payAgg.stored += Math.abs(safeMoney(t.pointsChange, 0));
       });
-      // 扣儲值：顯示金額；套票顯示堂數改在 label
-      let pkgSessions = 0;
+      // 舊預約尚未有服務收款分錄時，回退以預約欄位拆分；新資料不重複認列。
       completedInPeriod.forEach(b => {
-        const pm = String(b.payMethod || "");
-        if (pm.indexOf("三堂套票") !== -1 || pm.indexOf("套票") !== -1) pkgSessions += 1;
+        if (receiptBookingIds.has(String(b.id || ""))) return;
+        const split = getBookingPaymentBreakdown(b);
+        payAgg.cash += split.cash;
+        payAgg.transfer += split.transfer;
+        payAgg.stored += split.stored;
       });
       const payRow = document.getElementById("finPayBreakdownRow");
       if (payRow) {
@@ -7567,10 +7814,12 @@
             <div class="text-sm font-extrabold text-[#33241d] tabular-nums mt-0.5 leading-none">${val}</div>
           </div>`;
         payRow.innerHTML = [
-          pill("現金", "$" + (payAgg["現金"] || 0).toLocaleString(), ""),
-          pill("轉帳", "$" + (payAgg["轉帳"] || 0).toLocaleString(), ""),
-          pill("儲值扣", "$" + (payAgg["扣儲值金"] || 0).toLocaleString(), ""),
-          pill("套票核銷", pkgSessions + " 堂", "")
+          pill("現金淨收", "$" + payAgg.cash.toLocaleString(), ""),
+          pill("轉帳淨收", "$" + payAgg.transfer.toLocaleString(), ""),
+          pill("其他收款", "$" + payAgg.other.toLocaleString(), ""),
+          pill("儲值扣抵", "$" + payAgg.stored.toLocaleString(), ""),
+          pill("套票淨核銷", payAgg.packageSessions + " 堂", ""),
+          pill("現金／轉帳退款", "-$" + payAgg.refunds.toLocaleString(), "")
         ].join("");
       }
       // 維持使用者展開狀態
@@ -7578,7 +7827,7 @@
 
       // 未結算警示：只顯示預約開始時間已經過去、且尚未完成結算的預約。
       const nowFin = new Date();
-      const unsettled = (state.bookings || []).filter(b => {
+      const unsettled = (financeBookings || []).filter(b => {
         const st = String(b.status || "").trim();
         if (st !== "尚未到來" && st !== "已報到") return false;
         const d = String(b.date || "").trim();
@@ -7640,27 +7889,16 @@
         const rowsHtml = [];
         for (let m = 1; m <= 12; m++) {
           const ymKey = `${targetYear}-${String(m).padStart(2, "0")}`;
-          const mBks = state.bookings.filter(b => b.status === "已完成" && String(b.date || "").startsWith(ymKey));
+          const mBks = financeBookings.filter(b => b.status === "已完成" && String(b.date || "").startsWith(ymKey));
           const mVisits = mBks.length;
           const mUnique = new Set(mBks.map(b => b.customerId || b.customerName || b.id)).size;
-          const mServiceVal = mBks.reduce((s, b) => s + safeNumber(b.finalPrice, 0), 0);
-          const mNonStoredRev = mBks.reduce((s, b) => {
-            const pm = String(b.payMethod || "");
-            if (pm === "扣儲值金") return s;
-            if (pm.indexOf("扣儲值金+現金") !== -1) {
-              const mt = String(b.note || "").match(/補現金\$(\d+)/);
-              return s + (mt ? safeNumber(mt[1], 0) : 0);
-            }
-            return s + safeNumber(b.finalPrice, 0);
-          }, 0);
-          const mTopupCash = state.transactions
-            .filter(t => String(t.time || "").startsWith(ymKey) && t.type === "儲值入帳")
+          const mServiceVal = mBks.reduce((s, b) => s + getBookingServiceValueB(b), 0);
+          const mBookingCash = mBks.reduce((s, b) => s + getBookingCashIncomeA(b, financeTransactions), 0);
+          const mTxCash = financeTransactions
+            .filter(t => String(t.time || "").startsWith(ymKey) && transactionCountsAsCashA(t, financeExpenses, matchedLegacyRefundTransactions))
             .reduce((s, t) => s + safeNumber(t.cashPaid, 0), 0);
-          const mPkgCash = state.transactions
-            .filter(t => String(t.time || "").startsWith(ymKey) && t.type === "套票售出")
-            .reduce((s, t) => s + safeNumber(t.cashPaid, 0), 0);
-          const mIncome = mNonStoredRev + mTopupCash + mPkgCash;
-          const mExp = state.expenses
+          const mIncome = mBookingCash + mTxCash;
+          const mExp = financeExpenses
             .filter(ex => String(ex.date || "").startsWith(ymKey))
             .reduce((s, ex) => s + safeNumber(ex.amount, 0), 0);
           const mNet = mIncome - mExp;
@@ -7696,17 +7934,25 @@
 
       const incomeContainer = document.getElementById("incomeListContainer");
       const periodLabel = isYear ? `${targetYear}年` : targetYm;
-      const serviceCashRows = completedInPeriod.filter(b => getBookingCashIncomeA(b) > 0)
+      const serviceCashRows = completedInPeriod.filter(b => getBookingCashIncomeA(b, financeTransactions) > 0)
         .filter(b => !q || `${b.customerName} ${b.service} ${b.payMethod}`.toLowerCase().includes(q));
-      const topupRows = state.transactions
+      const topupRows = financeTransactions
         .filter(t => String(t.time || "").startsWith(periodPrefix) && t.type === "儲值入帳")
         .filter(t => !q || `${t.customerName} ${t.note}`.toLowerCase().includes(q));
-      const pkgRows = state.transactions
+      const pkgRows = financeTransactions
         .filter(t => String(t.time || "").startsWith(periodPrefix) && t.type === "套票售出")
         .filter(t => !q || `${t.customerName} ${t.note}`.toLowerCase().includes(q));
+      const serviceReceiptRows = financeTransactions
+        .filter(t => String(t.time || "").startsWith(periodPrefix) && t.type === "服務收款")
+        .filter(t => !q || `${t.customerName} ${t.note}`.toLowerCase().includes(q));
+      const refundRows = financeTransactions
+        .filter(t => String(t.time || "").startsWith(periodPrefix) && (t.type === "消費退回現金" || t.type === "退儲值金"))
+        .filter(t => transactionCountsAsCashA(t, financeExpenses, matchedLegacyRefundTransactions))
+        .filter(t => !q || `${t.customerName} ${t.note}`.toLowerCase().includes(q));
 
-      // 合併全部收入明細（依時間新到舊）
+      // 合併全部現金流明細（依時間新到舊）
       const allIncome = [];
+      serviceReceiptRows.forEach(t => allIncome.push({ sortKey: String(t.time || ""), title: `${t.time || ""} · ${t.customerName || ""}`, detail: `${t.note || "服務收款"} · ${t.paymentMethod || ""}`, amount: safeMoney(t.cashPaid, 0), tag: "服務結算" }));
       serviceCashRows.forEach(b => {
         let amt = safeNumber(b.finalPrice, 0);
         const pm = String(b.payMethod || "");
@@ -7726,8 +7972,8 @@
         allIncome.push({
           sortKey: String(t.time || ""),
           title: `${t.time || ""} · ${t.customerName || ""}`,
-          detail: t.note || "儲值入帳",
-          amount: safeNumber(t.cashPaid, 0),
+          detail: `${t.note || "儲值入帳"} · ${t.paymentMethod || "未分類"}`,
+          amount: safeMoney(t.cashPaid, 0),
           tag: "儲值收入"
         });
       });
@@ -7735,9 +7981,18 @@
         allIncome.push({
           sortKey: String(t.time || ""),
           title: `${t.time || ""} · ${t.customerName || ""}`,
-          detail: t.note || "套票",
-          amount: safeNumber(t.cashPaid, 0),
+          detail: `${t.note || "套票"} · ${t.paymentMethod || "未分類"}`,
+          amount: safeMoney(t.cashPaid, 0),
           tag: "套票收入"
+        });
+      });
+      refundRows.forEach(t => {
+        allIncome.push({
+          sortKey: String(t.time || ""),
+          title: `${t.time || ""} · ${t.customerName || ""}`,
+          detail: t.note || "消費退回現金",
+          amount: safeMoney(t.cashPaid, 0),
+          tag: "現金退款"
         });
       });
       allIncome.sort((a, b) => String(b.sortKey).localeCompare(String(a.sortKey)));
@@ -7745,7 +8000,8 @@
       const tagCls = {
         "服務結算": "bg-emerald-50 text-emerald-800",
         "儲值收入": "bg-amber-50 text-amber-800",
-        "套票收入": "bg-indigo-50 text-indigo-800"
+        "套票收入": "bg-indigo-50 text-indigo-800",
+        "現金退款": "bg-rose-50 text-rose-800"
       };
 
       const incomeLimit = finListLimit("income");
@@ -7763,7 +8019,7 @@
                 </div>
                 <div class="text-[#5c4638] mt-0.5 leading-snug break-words">${esc(r.detail)}</div>
               </div>
-              <div class="text-sm font-extrabold text-emerald-700 tabular-nums shrink-0">+$${safeNumber(r.amount,0).toLocaleString()}</div>
+              <div class="text-sm font-extrabold ${safeNumber(r.amount, 0) < 0 ? "text-rose-700" : "text-emerald-700"} tabular-nums shrink-0">${safeNumber(r.amount, 0) < 0 ? "-$" : "+$"}${Math.abs(safeMoney(r.amount,0)).toLocaleString()}</div>
             </div>`).join("") + (allIncome.length > incomeLimit ? `
             <button type="button" onclick="expandFinList('income')" class="w-full py-2.5 rounded-xl text-xs font-extrabold bg-[#f3ece5] text-[#6a4f3f] hover:bg-[#e7dcd0]">載入更多（還有 ${allIncome.length - incomeLimit} 筆）</button>` : "")}
       `;
@@ -7795,7 +8051,7 @@
       `;
 
       const txContainer = document.getElementById("transactionsListContainer");
-      const periodTx = state.transactions.filter(t => {
+      const periodTx = financeTransactions.filter(t => {
         if (!String(t.time || "").startsWith(periodPrefix)) return false;
         const type = String(t.type || "").trim();
         const pts = safeNumber(t.pointsChange, 0);
