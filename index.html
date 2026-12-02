@@ -230,7 +230,6 @@
     @media (max-width: 640px) {
       #boardQuickSummary { flex-basis:100%; margin-top:-.25rem; }
       #adminView { padding-top:.65rem; }
-      #bookingModal > div { margin:0; max-height:96vh; border-radius:1.35rem; padding:1rem; }
       #bookingModal form { padding-bottom:.25rem; }
       #customerDetailHeader { padding:.9rem .9rem .75rem; }
       #customerDetailBody { padding:.7rem .85rem 1.5rem; }
@@ -274,13 +273,39 @@
     #bookingModalForm > .booking-price-summary { position:relative; overflow:hidden; }
     #bookingModalForm > .booking-price-summary::after { content:'✦'; position:absolute; right:1rem; top:.65rem; color:rgba(149,103,103,.2); font-size:2rem; }
     @media (max-width:640px) { #tab-finance .finance-summary-card, #tab-finance .finance-ledger-card { border-radius:1.25rem; } #tab-finance .finance-summary-card .grid.grid-cols-3 > div { min-height:4.1rem; padding:.6rem .45rem; } #tab-finance .finance-summary-card .flex.flex-wrap { gap:.45rem .7rem; } }
-    #bookingModal > .booking-modal-shell { position:relative; padding:0; overflow:hidden; display:flex; flex-direction:column; }
+    #bookingModal > .booking-modal-shell { position:relative; padding:0; overflow:hidden; display:flex; flex-direction:column; min-width:0; }
     #bookingModalHeader { position:sticky; top:0; z-index:4; flex-shrink:0; background:rgba(255,255,255,.96); backdrop-filter:blur(10px); border-bottom:1px solid #f0e5da; padding:1rem 1.25rem .85rem; }
-    #bookingModalForm { overflow-y:auto; padding:1rem 1.25rem 1.25rem; }
+    #bookingModalForm { overflow-y:auto; padding:1rem 1.25rem 1.25rem; min-width:0; }
     #bookingModalFooter { position:sticky; bottom:0; z-index:4; flex-shrink:0; background:rgba(255,255,255,.96); backdrop-filter:blur(10px); padding:.75rem 1.25rem; border-top:1px solid #f0e5da; }
     .booking-customer-card { background:linear-gradient(135deg,#fffaf7 0%,#f7eee9 100%); border:1px solid #ead5cc; }
     .booking-price-summary { background:linear-gradient(135deg,#fff8f5 0%,#f4e5df 100%); border:1px solid #e8cfc5; }
     .booking-price-summary #bk_finalPrice { background:transparent; border:0; padding:0; height:2.25rem; font-size:1.7rem; line-height:1; box-shadow:none; }
+    .portal-past-history-head { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.75rem .85rem; border:1px solid #eadfd7; border-radius:1rem; background:linear-gradient(135deg,#fffaf7,#f7eee9); }
+    .portal-past-history-head strong { display:block; color:#594747; font-size:.78rem; }
+    .portal-past-history-head small { display:block; margin-top:.12rem; color:#8d7971; font-size:.66rem; }
+    .portal-past-count { flex:0 0 auto; padding:.32rem .6rem; border:1px solid #ead5cc; border-radius:999px; background:#fff; color:#956767; font-size:.68rem; font-weight:800; }
+    .portal-past-booking { display:flex; align-items:center; gap:.7rem; min-width:0; padding:.65rem; border:1px solid #eee2d9; border-radius:1rem; background:linear-gradient(135deg,#fff 0%,#fdfaf7 100%); box-shadow:0 3px 10px rgba(105,77,77,.035); }
+    .portal-past-date { display:flex; flex:0 0 3.5rem; flex-direction:column; align-items:center; justify-content:center; min-height:4.15rem; border:1px solid #eee1d8; border-radius:.85rem; background:#fff8f5; color:#956767; line-height:1.1; }
+    .portal-past-date-month { font-size:.62rem; font-weight:800; }
+    .portal-past-date-day { margin:.12rem 0; color:#594747; font-size:1.25rem; font-weight:900; font-variant-numeric:tabular-nums; }
+    .portal-past-date-weekday { color:#9b8577; font-size:.58rem; }
+    .portal-past-main { flex:1 1 auto; min-width:0; }
+    .portal-past-title-row { display:flex; align-items:flex-start; justify-content:space-between; gap:.45rem; min-width:0; }
+    .portal-past-service { min-width:0; color:#33241d; font-size:.78rem; font-weight:800; line-height:1.35; overflow-wrap:anywhere; }
+    .portal-past-status { flex:0 0 auto; padding:.25rem .5rem; border-radius:999px; font-size:.62rem; font-weight:800; white-space:nowrap; }
+    .portal-past-time { margin-top:.28rem; color:#8d7971; font-size:.66rem; line-height:1.4; }
+    .portal-past-mark { flex:0 0 auto; color:#c4a596; font-size:.9rem; }
+    .portal-history-summary { display:flex; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:.55rem; color:#8d7971; font-size:.68rem; }
+    .portal-history-summary strong { color:#594747; font-size:.75rem; }
+    .portal-ledger-item { display:flex; align-items:center; gap:.65rem; min-width:0; padding:.7rem; border:1px solid #eee2d9; border-radius:1rem; background:linear-gradient(135deg,#fff 0%,#fdfaf7 100%); box-shadow:0 3px 10px rgba(105,77,77,.035); }
+    .portal-ledger-icon { display:flex; flex:0 0 2.25rem; align-items:center; justify-content:center; width:2.25rem; height:2.25rem; border:1px solid #eadfd7; border-radius:.8rem; background:#fff5f1; color:#956767; font-size:.95rem; }
+    .portal-ledger-main { flex:1 1 auto; min-width:0; }
+    .portal-ledger-top { display:flex; align-items:flex-start; justify-content:space-between; gap:.5rem; min-width:0; }
+    .portal-ledger-title { min-width:0; color:#594747; font-size:.75rem; font-weight:800; }
+    .portal-ledger-amount { flex:0 0 auto; font-size:.78rem; font-weight:900; font-variant-numeric:tabular-nums; text-align:right; }
+    .portal-ledger-detail { margin-top:.18rem; color:#6f5b53; font-size:.68rem; line-height:1.4; overflow-wrap:anywhere; }
+    .portal-ledger-meta { display:flex; flex-wrap:wrap; gap:.15rem .4rem; margin-top:.32rem; color:#9b8577; font-size:.61rem; line-height:1.35; }
+    .portal-ledger-empty { padding:1.25rem .75rem; border:1px dashed #e4d6cf; border-radius:1rem; background:#fcfaf8; color:#8d7971; text-align:center; font-size:.75rem; }
     #bk_blockedConflictAlert { border-left:4px solid #dc2626; box-shadow:0 4px 14px rgba(185,28,28,.08); }
     #bk_categoryPills { align-items:center; }
     #bk_activeCategoryItems { min-height:2.75rem; }
@@ -292,7 +317,23 @@
     .service-mixed-pill { background:linear-gradient(135deg,#fda4af 0%,#fb7185 47%,#7dd3fc 53%,#38bdf8 100%) !important; color:#4a2430 !important; border-color:#f9a8d4 !important; }
     .service-mixed-chip { background:linear-gradient(135deg,rgba(254,205,211,.95) 0%,rgba(253,164,175,.9) 47%,rgba(186,230,253,.95) 53%,rgba(125,211,252,.9) 100%) !important; color:#4a2430 !important; border-color:#e7b6c2 !important; }
     .service-mixed-rail { background:linear-gradient(180deg,#fb7185 0%,#fda4af 47%,#7dd3fc 53%,#38bdf8 100%) !important; }
-    @media (max-width:640px) { #bookingModal { padding:.5rem; align-items:flex-end; } #bookingModal > .booking-modal-shell { width:100%; max-height:96vh; border-radius:1.35rem; } #bookingModalHeader { padding:.85rem 1rem .7rem; } #bookingModalForm { padding:.85rem 1rem 1rem; } #bookingModalFooter { padding:.7rem 1rem; } #bookingModalFooter #bk_submitBtn { min-width:8rem; } }
+    @media (max-width:640px) {
+      #bookingModal { box-sizing:border-box; padding:max(.5rem, env(safe-area-inset-top)) .5rem max(.5rem, env(safe-area-inset-bottom)); align-items:center; justify-content:center; overflow-x:hidden; overflow-y:hidden; overscroll-behavior:contain; }
+      #bookingModal > .booking-modal-shell { box-sizing:border-box; width:min(100%, 36rem); max-width:100%; max-height:min(96vh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem)); margin:0; border-radius:1.15rem; min-width:0; transform:none; }
+      #bookingModalHeader { min-width:0; padding:.8rem .9rem .65rem; }
+      #bookingModalForm { box-sizing:border-box; flex:1 1 auto; min-height:0; min-width:0; overflow-x:hidden; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:.8rem .9rem .9rem; }
+      #bookingModalForm > * { min-width:0; max-width:100%; }
+      #bookingModal input, #bookingModal select, #bookingModal textarea { box-sizing:border-box; max-width:100%; min-width:0; }
+      #bookingModalForm .booking-customer-card > div:first-child { align-items:flex-start; flex-direction:column; gap:.2rem; }
+      #bookingModalForm #bk_checkoutFields .grid.grid-cols-3 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      #bookingModalForm .booking-price-summary #bk_finalPrice { width:min(36vw, 9rem); }
+      #bookingModalFooter { min-width:0; padding:.65rem .85rem; padding-bottom:max(.65rem, env(safe-area-inset-bottom)); }
+      #bookingModalFooter #bk_submitBtn { min-width:7.5rem; }
+      .portal-past-booking { gap:.55rem; padding:.55rem; }
+      .portal-past-title-row { flex-wrap:wrap; }
+      .portal-ledger-item { align-items:flex-start; gap:.5rem; padding:.62rem; }
+      .portal-ledger-icon { flex-basis:2rem; width:2rem; height:2rem; }
+    }
   </style>
 </head>
 <body class="min-h-screen pb-14">
@@ -3413,8 +3454,17 @@
       const nextBooking = document.getElementById("boardNextBooking");
       if (nextBooking) {
         const isTodayBoard = dateStr === formatTodayStr();
+        const nextCutoff = now.getTime() - 30 * 60 * 1000;
         const next = isTodayBoard ? dayList
           .filter(b => String(b.status || "").trim() === "尚未到來")
+          .filter(b => {
+            const match = String(b.startTime || "").match(/^(\d{1,2}):(\d{2})/);
+            if (!match) return false;
+            const hour = Number(match[1]), minute = Number(match[2]);
+            if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return false;
+            const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute, 0);
+            return start.getTime() >= nextCutoff;
+          })
           .sort((a, b) => String(a.startTime || "").localeCompare(String(b.startTime || "")))[0] : null;
         if (next) {
           nextBooking.classList.add("is-visible");
@@ -9576,7 +9626,7 @@
         );
         const pastBookings = bookings.filter(b =>
           ["已完成", "取消", "已取消"].indexOf(String(b.status || "").trim()) !== -1
-        );
+        ).sort((a, b) => `${b.date || ""} ${b.startTime || ""}`.localeCompare(`${a.date || ""} ${a.startTime || ""}`));
         const activeBox = document.getElementById("custPortalBookingsActive");
         const pastBox = document.getElementById("custPortalBookingsPast");
         if (activeBox) {
@@ -9614,23 +9664,51 @@
         }
         if (pastBox) {
           if (pastBookings.length === 0) {
-            pastBox.innerHTML = `<div class="text-xs text-[#8b7365] py-2">尚無過往預約紀錄</div>`;
+            pastBox.innerHTML = `<div class="portal-past-history-head"><div><strong>預約回顧</strong><small>完成或取消的預約會整理在這裡</small></div><span class="portal-past-count">0 筆</span></div><div class="portal-ledger-empty">目前尚無過往預約紀錄</div>`;
           } else {
             const limit = 5;
             const showAll = !!state.custShowAllPastBookings;
             const viewList = showAll ? pastBookings : pastBookings.slice(0, limit);
-            pastBox.innerHTML = viewList.map(b => `
-              <div class="text-xs p-2 rounded-xl bg-[#f7f4f0] border border-[#ece3da] flex items-center justify-between opacity-90">
-                <span>${esc(b.date)} ${esc(b.startTime)} · ${esc(b.service)}</span>
-                <span class="px-2 py-0.5 rounded-full font-bold text-[11px] ${b.status === "已完成" ? "bg-stone-200 text-stone-700" : "bg-rose-100 text-rose-700"}">${esc(customerStatusLabel(b.status))}</span>
-              </div>
-            `).join("") + (pastBookings.length > limit ? `
-              <button type="button" onclick="state.custShowAllPastBookings=${showAll ? "false" : "true"}; renderCustomerPortalView();" class="w-full py-2 rounded-xl text-xs font-extrabold bg-[#f3ece5] text-[#6a4f3f] hover:bg-[#e7dcd0]">
+            const completedCount = pastBookings.filter(b => String(b.status || "").trim() === "已完成").length;
+            const cancelledCount = pastBookings.length - completedCount;
+            pastBox.innerHTML = `
+              <div class="portal-past-history-head">
+                <div><strong>預約回顧</strong><small>已完成 ${completedCount} 筆 · 已取消 ${cancelledCount} 筆</small></div>
+                <span class="portal-past-count">共 ${pastBookings.length} 筆</span>
+              </div>` + viewList.map(b => {
+                const dateText = String(b.date || "").slice(0, 10);
+                const dateParts = dateText.split("-");
+                const validDate = /^\d{4}-\d{2}-\d{2}$/.test(dateText);
+                const dateObj = validDate ? new Date(Number(dateParts[0]), Number(dateParts[1]) - 1, Number(dateParts[2])) : null;
+                const weekday = dateObj ? ["日", "一", "二", "三", "四", "五", "六"][dateObj.getDay()] : "";
+                const monthLabel = validDate ? `${Number(dateParts[1])} 月` : "日期";
+                const dayLabel = validDate ? dateParts[2] : "—";
+                const st = String(b.status || "").trim();
+                const isCompleted = st === "已完成";
+                const statusCls = isCompleted ? "bg-emerald-50 text-emerald-800 border border-emerald-100" : "bg-rose-50 text-rose-700 border border-rose-100";
+                return `
+                  <article class="portal-past-booking">
+                    <div class="portal-past-date" aria-label="${esc(dateText || "日期未記錄")}">
+                      <span class="portal-past-date-month">${esc(monthLabel)}</span>
+                      <strong class="portal-past-date-day">${esc(dayLabel)}</strong>
+                      <span class="portal-past-date-weekday">${weekday ? `週${weekday}` : (validDate ? dateParts[0] : "紀錄")}</span>
+                    </div>
+                    <div class="portal-past-main">
+                      <div class="portal-past-title-row">
+                        <strong class="portal-past-service">${esc(b.service || "預約服務")}</strong>
+                        <span class="portal-past-status ${statusCls}">${esc(customerStatusLabel(b.status))}</span>
+                      </div>
+                      <div class="portal-past-time"><time>${esc(dateText || "日期未記錄")}${weekday ? `（週${weekday}）` : ""} · ${esc(b.startTime || "時間未記錄")}</time></div>
+                    </div>
+                    <span class="portal-past-mark" aria-hidden="true">✦</span>
+                  </article>`;
+              }).join("") + (pastBookings.length > limit ? `
+              <button type="button" onclick="state.custShowAllPastBookings=${showAll ? "false" : "true"}; renderCustomerPortalView();" class="portal-past-more w-full py-2.5 rounded-xl text-xs font-extrabold bg-[#f3ece5] text-[#6a4f3f] hover:bg-[#e7dcd0]">
                 ${showAll ? "收合，只顯示最近 5 筆" : `展開其餘 ${pastBookings.length - limit} 筆紀錄`}
               </button>` : "");
           }
         }
-        switchCustomerBookingTab("active");
+        switchCustomerBookingTab(state.custActiveBookingTab || "active");
       } else {
         profileCard.classList.add("hidden");
       }
@@ -9697,7 +9775,7 @@
       renderCustomerServiceSelector(catalog);
       renderCustomerRecommendedSlots();
       validateCustomerSlotAvailability();
-      switchCustomerTab("notice");
+      switchCustomerTab(state.custCurrentTab || "notice");
     }
 
     function renderLockedConsultationCard(cons) {
@@ -9741,31 +9819,35 @@
 
     function switchCustomerTab(tab) {
       if (state.portalOnboardingRequired) return;
+      const selectedTab = ["notice", "consult", "history", "book"].indexOf(tab) !== -1 ? tab : "notice";
+      state.custCurrentTab = selectedTab;
       const noticeEl = document.getElementById("customerNoticeSection");
       const consultEl = document.getElementById("customerConsultSection");
       const historyEl = document.getElementById("customerHistorySection");
       const bookEl = document.getElementById("customerBookSection");
-      if (noticeEl) noticeEl.classList.toggle("hidden", tab !== "notice");
-      if (consultEl) consultEl.classList.toggle("hidden", tab !== "consult");
-      if (historyEl) historyEl.classList.toggle("hidden", tab !== "history");
+      if (noticeEl) noticeEl.classList.toggle("hidden", selectedTab !== "notice");
+      if (consultEl) consultEl.classList.toggle("hidden", selectedTab !== "consult");
+      if (historyEl) historyEl.classList.toggle("hidden", selectedTab !== "history");
       // 線上預約僅在設定開啟且明確切換時顯示（目前預設隱藏）
       if (bookEl) {
         const onlineOn = !!(state.portalData && state.portalData.siteSettings && state.portalData.siteSettings.onlineBookingEnabled);
-        bookEl.classList.toggle("hidden", !(tab === "book" && onlineOn));
+        bookEl.classList.toggle("hidden", !(selectedTab === "book" && onlineOn));
       }
       const setTab = (id, on) => {
         const el = document.getElementById(id);
         if (el) el.className = `py-2.5 rounded-xl text-sm font-bold ${on ? "tab-active" : "tab-inactive"}`;
       };
-      setTab("cTabNoticeBtn", tab === "notice");
-      setTab("cTabConsultBtn", tab === "consult");
-      setTab("cTabHistoryBtn", tab === "history");
-      if (tab === "history") renderCustomerHistoryList();
-      if (tab === "notice") renderCustomerNoticeContent();
+      setTab("cTabNoticeBtn", selectedTab === "notice");
+      setTab("cTabConsultBtn", selectedTab === "consult");
+      setTab("cTabHistoryBtn", selectedTab === "history");
+      if (selectedTab === "history") renderCustomerHistoryList();
+      if (selectedTab === "notice") renderCustomerNoticeContent();
     }
 
     function switchCustomerBookingTab(which) {
-      const isActive = which === "active";
+      const selectedTab = which === "past" ? "past" : "active";
+      state.custActiveBookingTab = selectedTab;
+      const isActive = selectedTab === "active";
       const a = document.getElementById("custPortalBookingsActive");
       const p = document.getElementById("custPortalBookingsPast");
       if (a) a.classList.toggle("hidden", !isActive);
@@ -9801,6 +9883,7 @@
           sortKey: `${b.date || ""} ${b.startTime || ""}`,
           time: `${b.date || ""} ${b.startTime || ""}`.trim(),
           title: "服務消費",
+          kind: "service",
           detail: b.service || "",
           moneyText: safeNumber(b.finalPrice, 0) > 0 ? `$${safeNumber(b.finalPrice, 0).toLocaleString()}` : "",
           moneyCls: "text-[#8c5e43]",
@@ -9821,10 +9904,12 @@
         else if (cash > 0) moneyText = `$${cash.toLocaleString()}`;
         else if (isPkgUse) moneyText = "-1 堂";
         const showBal = tx.balanceAfter !== "" && tx.balanceAfter !== undefined && tx.balanceAfter !== null;
+        const kind = isPkgUse ? "package-use" : type.indexOf("套票") !== -1 ? "package" : type.indexOf("服務") !== -1 ? "service" : (pts !== 0 || type.indexOf("儲值") !== -1 || type.indexOf("消費扣儲值") !== -1) ? "wallet" : "other";
         rows.push({
           sortKey: String(tx.time || ""),
           time: tx.time || "",
           title,
+          kind,
           detail: tx.note || "",
           moneyText,
           moneyCls: pts > 0 ? "text-emerald-700" : (pts < 0 || isPkgUse) ? "text-rose-700" : cash > 0 ? "text-[#8c5e43]" : "text-[#6a4f3f]",
@@ -9837,21 +9922,25 @@
         return kb.localeCompare(ka);
       });
       if (!rows.length) {
-        box.innerHTML = `<div class="text-center py-8 text-[#8b7365]">尚無消費或儲值紀錄</div>`;
+        box.innerHTML = `<div class="portal-ledger-empty">目前尚無消費或儲值紀錄</div>`;
         return;
       }
       const histLimit = state.custHistoryLimit || 20;
       const histView = rows.slice(0, histLimit);
-      box.innerHTML = histView.map(r => `
-        <div class="p-3 rounded-2xl bg-[#fcfaf8] border border-[#efe4d8] flex items-start justify-between gap-3">
-          <div class="min-w-0">
-            <div class="font-extrabold text-[#33241d]">${esc(r.title)}</div>
-            <div class="text-[11px] text-[#4a382f] mt-0.5 leading-snug">${esc(r.detail)}</div>
-            <div class="text-[10px] text-[#9b8577] mt-1">${esc(r.time)}${r.sub ? ` · ${esc(r.sub)}` : ""}</div>
+      const iconForKind = kind => kind === "service" ? "✦" : kind === "package-use" ? "↘" : kind === "package" ? "🎫" : kind === "wallet" ? "$" : "•";
+      box.innerHTML = `<div class="portal-history-summary"><strong>近期消費與儲值</strong><span>共 ${rows.length} 筆 · 最新在前</span></div>` + histView.map(r => `
+        <article class="portal-ledger-item">
+          <div class="portal-ledger-icon" aria-hidden="true">${iconForKind(r.kind)}</div>
+          <div class="portal-ledger-main">
+            <div class="portal-ledger-top">
+              <strong class="portal-ledger-title">${esc(r.title)}</strong>
+              ${r.moneyText ? `<span class="portal-ledger-amount ${r.moneyCls}">${esc(r.moneyText)}</span>` : ""}
+            </div>
+            ${r.detail ? `<div class="portal-ledger-detail">${esc(r.detail)}</div>` : ""}
+            <div class="portal-ledger-meta"><span>${esc(r.time || "時間未記錄")}</span>${r.sub ? `<span>· ${esc(r.sub)}</span>` : ""}</div>
           </div>
-          ${r.moneyText ? `<div class="text-right shrink-0 font-extrabold tabular-nums ${r.moneyCls}">${esc(r.moneyText)}</div>` : ""}
-        </div>`).join("") + (rows.length > histLimit ? `
-        <button type="button" onclick="state.custHistoryLimit=(state.custHistoryLimit||20)+20; renderCustomerHistoryList();" class="w-full py-2.5 rounded-xl text-xs font-extrabold bg-[#f3ece5] text-[#6a4f3f]">看更多紀錄（還有 ${rows.length - histLimit} 筆）</button>` : "");
+        </article>`).join("") + (rows.length > histLimit ? `
+        <button type="button" onclick="state.custHistoryLimit=(state.custHistoryLimit||20)+20; renderCustomerHistoryList();" class="portal-past-more w-full py-2.5 rounded-xl text-xs font-extrabold bg-[#f3ece5] text-[#6a4f3f]">看更多紀錄（還有 ${rows.length - histLimit} 筆）</button>` : "");
     }
 
     const DEFAULT_NOTICE_TEXT = `本預約系統為管理客人資料用，
