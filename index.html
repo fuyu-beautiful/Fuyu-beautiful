@@ -248,6 +248,48 @@
     .dashboard-kpi { min-height:6.8rem; }
     .dashboard-table-wrap { overflow-x:auto; }
     @media (max-width:640px) { .dashboard-chart { gap:.2rem; padding-left:.2rem; padding-right:.2rem; } .dashboard-bar { width:45%; } .dashboard-kpi { min-height:5.8rem; } }
+
+    /* 2026 UI upgrade：營運後台折疊區塊、儲值與優惠券操作視覺層次 */
+    .admin-section-heading { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
+    .admin-section-heading .section-eyebrow { color:#a47768; font-size:.63rem; font-weight:900; letter-spacing:.12em; text-transform:uppercase; }
+    .admin-disclosure { border:1px solid #eadfd7; background:rgba(255,253,251,.92); box-shadow:0 7px 22px rgba(105,77,77,.045); border-radius:1.35rem; overflow:hidden; }
+    .admin-disclosure > summary { list-style:none; cursor:pointer; padding:1rem 1.1rem; display:flex; align-items:center; justify-content:space-between; gap:.75rem; transition:background .2s ease; }
+    .admin-disclosure > summary::-webkit-details-marker { display:none; }
+    .admin-disclosure > summary:hover { background:#fff8f5; }
+    .admin-disclosure[open] > summary { border-bottom:1px solid #f0e5da; background:linear-gradient(90deg,#fffaf7,#fffdfb); }
+    .admin-disclosure .disclosure-chevron { transition:transform .2s ease; color:#956767; font-size:1.05rem; }
+    .admin-disclosure[open] .disclosure-chevron { transform:rotate(180deg); }
+    .admin-disclosure-body { padding:1rem 1.1rem 1.1rem; }
+    .admin-action-bar { display:flex; align-items:center; justify-content:flex-end; gap:.55rem; flex-wrap:wrap; margin-left:auto; }
+    .admin-action-bar button { min-height:2.5rem; }
+    .coupon-stat-card { position:relative; overflow:hidden; text-align:left; transition:transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+    .coupon-stat-card:hover { transform:translateY(-2px); box-shadow:0 8px 20px rgba(105,77,77,.08); }
+    .coupon-stat-card::after { content:'✦'; position:absolute; right:.65rem; top:.35rem; font-size:1.7rem; color:rgba(149,103,103,.12); }
+    .coupon-record-card { background:linear-gradient(135deg,#fffdfb 0%,#fbf6f1 100%); border-color:#eadfd7; transition:box-shadow .2s ease, border-color .2s ease, transform .2s ease; }
+    .coupon-record-card:hover { transform:translateY(-1px); box-shadow:0 8px 18px rgba(105,77,77,.07); border-color:#d9b9a8; }
+    .topup-shell { border:1px solid #eadfd7; background:linear-gradient(145deg,#fffdfb 0%,#fff7f2 100%); overflow:hidden; }
+    .topup-hero { padding:1.1rem 1.2rem; background:linear-gradient(135deg,#6f4c3b 0%,#956767 100%); color:#fff; }
+    .topup-balance { border:1px solid rgba(255,255,255,.28); background:rgba(255,255,255,.14); border-radius:1rem; padding:.65rem .8rem; }
+    .topup-form-body { padding:1.1rem 1.2rem 1.2rem; }
+    .topup-field { padding:.7rem; border:1px solid #eee0d5; border-radius:1rem; background:rgba(255,255,255,.78); }
+    .topup-field label { color:#594747; }
+    .topup-field input, .topup-field select { min-height:2.65rem; }
+    .issue-coupon-shell { border:1px solid #eadfd7; box-shadow:0 20px 60px rgba(66,43,33,.16); }
+    .issue-coupon-header { padding:1.1rem 1.2rem; background:linear-gradient(135deg,#fff5ee,#f8e9df); border-bottom:1px solid #eddbcf; }
+    .issue-coupon-step { border:1px solid #eee2d8; border-radius:1rem; padding:.75rem; background:#fffdfb; }
+    .issue-coupon-form { padding:1rem 1.2rem 1.2rem; }
+    .issue-coupon-actions { display:flex; justify-content:flex-end; gap:.55rem; padding-top:.35rem; }
+    #tab-management .management-nav-card { align-items:flex-end; }
+    #tab-management .management-subnav { flex:1 1 auto; }
+    #tab-management .management-subnav button { border:1px solid transparent; transition:all .2s ease; }
+    #tab-management .management-subnav button:hover { background:#fff8f5; border-color:#ead5cc; }
+    @media (max-width:640px) {
+      .admin-disclosure > summary, .admin-disclosure-body { padding-left:.85rem; padding-right:.85rem; }
+      .admin-action-bar { width:100%; margin-left:0; justify-content:stretch; }
+      .admin-action-bar button { flex:1 1 auto; }
+      .topup-hero, .topup-form-body, .issue-coupon-form, .issue-coupon-header { padding-left:.9rem; padding-right:.9rem; }
+    }
+
     #tab-management .management-hero { background:linear-gradient(135deg,#fffaf7 0%,#f5e8e2 100%); border:1px solid #ead5cc; box-shadow:0 8px 24px rgba(105,77,77,.07); }
     #tab-management .management-nav-card { border-color:#eadfd7; background:rgba(255,253,251,.94); }
     #tab-management .management-subnav { scrollbar-width:none; }
@@ -963,24 +1005,18 @@
         </div>
       </div>
       <div id="dashboardKpiGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
-      <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
-        <div class="lg:col-span-3 glass-card rounded-3xl p-4 sm:p-5">
-          <div class="flex items-center justify-between gap-2 mb-2">
-            <div><h3 class="text-sm font-extrabold text-[#594747]">年度收入與支出趨勢</h3><p class="text-[10px] text-[#8d7971]">依後端 analytics 顯示，點擊月份可切換帳務頁</p></div>
-            <div class="flex items-center gap-2 text-[10px] font-bold text-[#8d7971]"><span><i class="inline-block w-2 h-2 rounded-sm bg-[#956767]"></i> 收入</span><span><i class="inline-block w-2 h-2 rounded-sm bg-[#d8b8a8]"></i> 支出</span></div>
-          </div>
-          <div id="dashboardMonthlyChart" class="dashboard-chart"></div>
-          <div id="dashboardMonthLabels" class="grid grid-cols-12 gap-1 mt-1 text-center text-[9px] text-[#8d7971]"></div>
-        </div>
-        <div class="lg:col-span-2 glass-card rounded-3xl p-4 sm:p-5">
-          <h3 class="text-sm font-extrabold text-[#594747]">本期營運摘要</h3>
-          <div id="dashboardSummaryList" class="mt-3 space-y-2.5"></div>
-        </div>
-      </div>
-      <div class="glass-card rounded-3xl p-4 sm:p-5">
-        <div class="flex items-center justify-between gap-2 mb-3"><div><h3 class="text-sm font-extrabold text-[#594747]">月度明細</h3><p class="text-[10px] text-[#8d7971]">收入、支出與淨額以試算表資料計算</p></div><span id="dashboardDataVersion" class="text-[10px] text-[#a28d84]"></span></div>
-        <div id="dashboardMonthlyTable" class="dashboard-table-wrap"></div>
-      </div>
+      <details id="dashboardTrendDetails" class="admin-disclosure">
+        <summary><div><div class="section-eyebrow">Trend</div><h3 class="text-sm font-extrabold text-[#594747]">年度收入與支出趨勢</h3><p class="text-[10px] text-[#8d7971] mt-0.5">點擊月份可切換帳務頁，預設收合以保持畫面清爽</p></div><span class="disclosure-chevron">⌄</span></summary>
+        <div class="admin-disclosure-body"><div class="flex justify-end gap-2 mb-2 text-[10px] font-bold text-[#8d7971]"><span><i class="inline-block w-2 h-2 rounded-sm bg-[#956767]"></i> 收入</span><span><i class="inline-block w-2 h-2 rounded-sm bg-[#d8b8a8]"></i> 支出</span></div><div id="dashboardMonthlyChart" class="dashboard-chart"></div><div id="dashboardMonthLabels" class="grid grid-cols-12 gap-1 mt-1 text-center text-[9px] text-[#8d7971]"></div></div>
+      </details>
+      <details id="dashboardSummaryDetails" class="admin-disclosure">
+        <summary><div><div class="section-eyebrow">Summary</div><h3 class="text-sm font-extrabold text-[#594747]">本期營運摘要</h3><p class="text-[10px] text-[#8d7971] mt-0.5">服務、套票、儲值與支出重點</p></div><span class="disclosure-chevron">⌄</span></summary>
+        <div class="admin-disclosure-body"><div id="dashboardSummaryList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div></div>
+      </details>
+      <details id="dashboardMonthlyDetails" class="admin-disclosure">
+        <summary><div><div class="section-eyebrow">Monthly detail</div><h3 class="text-sm font-extrabold text-[#594747]">月度明細</h3><p class="text-[10px] text-[#8d7971] mt-0.5">收入、支出與淨額以試算表資料計算</p></div><div class="flex items-center gap-2"><span id="dashboardDataVersion" class="text-[10px] text-[#a28d84]"></span><span class="disclosure-chevron">⌄</span></div></summary>
+        <div class="admin-disclosure-body"><div id="dashboardMonthlyTable" class="dashboard-table-wrap"></div></div>
+      </details>
     </section>
 
     <!-- ---------- 分頁 3：會員資料 ---------- -->
@@ -1023,30 +1059,35 @@
             <h2 class="text-base font-extrabold text-[#33241d]">🎟️ 優惠券</h2>
             <p class="text-xs text-[#8b7365] mt-0.5">查詢持有狀態、手動發券；自動規則在下方可展開</p>
           </div>
-          <button type="button" onclick="openIssueCouponModal()" class="px-4 py-2 rounded-xl text-xs font-bold btn-primary shadow whitespace-nowrap">
+          <div class="admin-action-bar"><button type="button" onclick="openIssueCouponModal()" class="px-4 py-2 rounded-xl text-xs font-bold btn-primary shadow whitespace-nowrap">
             + 手動發放優惠券
-          </button>
+          </button></div>
         </div>
 
         <div class="grid grid-cols-3 gap-2.5 text-center">
-          <button type="button" onclick="filterCouponsByStat('可使用')" class="p-3 rounded-2xl bg-white border border-[#efe2d5] hover:border-emerald-300 transition">
+          <button type="button" onclick="filterCouponsByStat('可使用')" class="coupon-stat-card p-3 rounded-2xl bg-white border border-[#efe2d5] hover:border-emerald-300 transition">
             <div class="text-[11px] text-[#8b7365]">可使用中</div>
             <div id="cpStatAvail" class="text-lg font-extrabold text-emerald-700 mt-0.5">0 張</div>
           </button>
-          <button type="button" onclick="filterCouponsByStat('已使用')" class="p-3 rounded-2xl bg-white border border-[#efe2d5] hover:border-blue-300 transition">
+          <button type="button" onclick="filterCouponsByStat('已使用')" class="coupon-stat-card p-3 rounded-2xl bg-white border border-[#efe2d5] hover:border-blue-300 transition">
             <div class="text-[11px] text-[#8b7365]">已核銷</div>
             <div id="cpStatUsed" class="text-lg font-extrabold text-blue-700 mt-0.5">0 張</div>
           </button>
-          <button type="button" onclick="filterCouponsByStat('all')" class="p-3 rounded-2xl bg-white border border-[#efe2d5] hover:border-[#c9a888] transition">
+          <button type="button" onclick="filterCouponsByStat('all')" class="coupon-stat-card p-3 rounded-2xl bg-white border border-[#efe2d5] hover:border-[#c9a888] transition">
             <div class="text-[11px] text-[#8b7365]">全部</div>
             <div id="cpStatTotal" class="text-lg font-extrabold text-[#8c5e43] mt-0.5">0 張</div>
           </button>
         </div>
       </div>
 
-      <div class="glass-card rounded-3xl p-4 sm:p-5">
+      <details id="couponRecordsDetails" class="admin-disclosure">
+        <summary><div><div class="section-eyebrow">Coupon ledger</div><h3 class="text-sm font-extrabold text-[#33241d]">📋 優惠券擁有名單與使用紀錄</h3><p class="text-[10px] text-[#8b7365] mt-0.5">預設隱藏，點開後可搜尋、篩選與管理</p></div><span class="disclosure-chevron">⌄</span></summary>
+        <div class="admin-disclosure-body">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-          <h3 class="text-sm font-extrabold text-[#33241d]">📋 優惠券擁有名單與使用紀錄</h3>
+          <div>
+            <h3 class="text-xs font-extrabold text-[#33241d]">所有券明細</h3>
+            <p class="text-[10px] text-[#8b7365] mt-0.5">可依會員、券名與狀態快速篩選</p>
+          </div>
           <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
             <input type="text" id="couponSearchInput" oninput="renderCouponsTab()" class="px-3 py-2 rounded-xl border border-[#decbb9] text-xs bg-white w-full sm:w-48" placeholder="搜尋客戶或券名..." />
             <select id="couponStatusFilter" onchange="renderCouponsTab()" class="px-3 py-2 rounded-xl border border-[#decbb9] text-xs font-bold text-[#4a382f] bg-white w-full sm:w-auto">
@@ -1059,7 +1100,8 @@
           </div>
         </div>
         <div id="couponsListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
-      </div>
+        </div>
+      </details>
 
       <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3">
         <button type="button" onclick="toggleCouponRulesPanel()" class="w-full flex flex-wrap items-center justify-between gap-2 text-left">
@@ -1324,14 +1366,14 @@
       </div>
       <div class="management-nav-card glass-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2.5">
         <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 -mx-1 px-1">
-          <button id="subtab-catalog-btn" onclick="switchManagementSubTab('catalog')" class="px-3 py-2 rounded-xl text-xs font-bold subtab-active whitespace-nowrap shrink-0">
-            💆‍♀️ 價目
+          <button id="subtab-catalog-btn" onclick="switchManagementSubTab('catalog')" class="px-3 py-2 rounded-xl text-xs font-bold subtab-active whitespace-nowrap shrink-0" title="服務、產品與套票品項">
+            💆‍♀️ 價目／套票
           </button>
           <button id="subtab-blocked-btn" onclick="switchManagementSubTab('blocked')" class="px-3 py-2 rounded-xl text-xs font-bold subtab-inactive whitespace-nowrap shrink-0">
             🚫 禁約
           </button>
           <button id="subtab-settings-btn" onclick="switchManagementSubTab('settings')" class="px-3 py-2 rounded-xl text-xs font-bold subtab-inactive whitespace-nowrap shrink-0">
-            ⚙️ 前台顯示與注意事項
+            ⚙️ 前台設定／備份
           </button>
           <button id="subtab-consult-btn" onclick="switchManagementSubTab('consult')" class="px-3 py-2 rounded-xl text-xs font-bold subtab-inactive whitespace-nowrap shrink-0">
             📝 諮詢表
@@ -2183,7 +2225,7 @@
   </div>
 
   <div id="topUpModal" class="fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4 hidden">
-    <div id="topUpModalContent" class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl"></div>
+    <div id="topUpModalContent" class="topup-shell rounded-3xl max-w-md w-full shadow-xl"></div>
   </div>
 
   <!-- ==================== 彈窗 6：手動發放優惠券 ==================== -->
@@ -6445,7 +6487,7 @@
                 詳情
               </button>
               <button type="button" onclick="openTopUpModal('${escJs(c.id)}', 'topup')" class="py-2.5 rounded-xl text-xs font-extrabold bg-emerald-600 text-white shadow hover:bg-emerald-700">
-                💰 儲值
+                💰 幫客人儲值
               </button>
             </div>
           </div>
@@ -7174,7 +7216,7 @@
         <div id="customerDetailBody">
         <div class="grid grid-cols-2 gap-2 text-xs">
           <button type="button" onclick="closeCustomerDetailModal(); openBookingModal(state.selectedDate || formatTodayStr(), '${escJs(cust.id)}')" class="py-2.5 rounded-xl btn-primary font-extrabold shadow">📅 幫她預約</button>
-          <button type="button" onclick="openTopUpModal('${escJs(cust.id)}', 'topup')" class="py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold shadow">💰 儲值入帳</button>
+          <button type="button" onclick="openTopUpModal('${escJs(cust.id)}', 'topup')" class="py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold shadow">💰 幫客人儲值</button>
           <button type="button" onclick="openPackageModal('${escJs(cust.id)}', '${escJs(cust.name)}')" class="py-2 rounded-xl bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold">🎫 新增套票</button>
           <button type="button" onclick="closeCustomerDetailModal(); switchAdminTab('coupons'); openIssueCouponModal('${escJs(cust.id)}');" class="py-2 rounded-xl bg-[#f3ece5] text-[#6a4f3f] font-bold">🎟️ 發放優惠券</button>
         </div>
@@ -7634,30 +7676,26 @@
 
       if (mode === "topup") {
         box.innerHTML = `
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="text-base font-bold text-[#33241d]">💰 會員儲值入帳｜${esc(cust.name)}</h3>
-            <button onclick="closeTopUpModal()" class="text-sm text-[#8b7365] font-bold">✕</button>
-          </div>
-          <p class="text-xs text-[#7c6557] mb-3">目前餘額：<strong class="text-[#8c5e43]">$${safeNumber(cust.balance, 0).toLocaleString()}</strong></p>
-          <form onsubmit="submitTopUpForm(event, '${escJs(cust.id)}')" class="space-y-3 text-xs">
+          <div class="topup-hero"><div class="flex items-start justify-between gap-3"><div><div class="text-[10px] font-extrabold tracking-[.15em] text-white/70">MEMBER WALLET</div><h3 class="text-lg font-extrabold mt-1">💰 幫客人儲值</h3><p class="text-xs text-white/80 mt-0.5">${esc(cust.name)} · 儲值入帳</p></div><button onclick="closeTopUpModal()" class="w-9 h-9 rounded-full bg-white/15 text-white font-bold" aria-label="關閉">✕</button></div><div class="topup-balance mt-3 flex items-center justify-between gap-2"><span class="text-[11px] text-white/80">目前儲值餘額</span><strong class="text-xl tabular-nums">$${safeNumber(cust.balance, 0).toLocaleString()}</strong></div></div>
+          <form onsubmit="submitTopUpForm(event, '${escJs(cust.id)}')" class="topup-form-body space-y-3 text-xs">
             <input type="hidden" id="tu_operationId" value="${esc(newClientOperationId("TOPUP"))}" />
-            <div>
+            <div class="topup-field">
               <label class="block font-bold mb-1">實際收款方式 *</label>
               <select id="tu_paymentMethod" required class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white"><option value="現金">現金</option><option value="轉帳">轉帳</option></select>
             </div>
-            <div>
+            <div class="topup-field">
               <label class="block font-bold mb-1">實收現金／轉帳金額 ($)*</label>
               <input type="number" id="tu_cashPaid" required min="0" value="0" inputmode="decimal" class="money-input w-full px-3 py-2 rounded-xl border border-[#decbb9]" />
             </div>
-            <div>
+            <div class="topup-field">
               <label class="block font-bold mb-1">贈送儲值紅利點數 ($)</label>
               <input type="number" id="tu_bonusPoints" min="0" value="0" inputmode="decimal" class="money-input w-full px-3 py-2 rounded-xl border border-[#decbb9]" />
             </div>
-            <div>
+            <div class="topup-field">
               <label class="block font-bold mb-1">備註</label>
               <input type="text" id="tu_note" placeholder="例如：儲值3000送300" class="w-full px-3 py-2 rounded-xl border border-[#decbb9]" />
             </div>
-            <div class="flex justify-end gap-2 pt-2">
+            <div class="flex justify-end gap-2 pt-3 mt-1 border-t border-[#eee2d8]">
               <button type="button" onclick="closeTopUpModal()" class="px-3.5 py-2 rounded-xl bg-[#f3ece5] font-bold">取消</button>
               <button type="submit" id="tu_submitBtn" class="px-4 py-2 rounded-xl font-bold btn-primary">確認儲值入帳</button>
             </div>
@@ -7665,31 +7703,27 @@
         `;
       } else if (mode === "refund") {
         box.innerHTML = `
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="text-base font-bold text-[#33241d]">↩️ 退儲值金｜${esc(cust.name)}</h3>
-            <button onclick="closeTopUpModal()" class="text-sm text-[#8b7365] font-bold">✕</button>
-          </div>
-          <p class="text-xs text-[#7c6557] mb-3">目前可退餘額：<strong class="text-[#8c5e43]">$${safeNumber(cust.balance, 0).toLocaleString()}</strong></p>
-          <form onsubmit="submitRefundTopUpForm(event, '${escJs(cust.id)}')" class="space-y-3 text-xs">
+          <div class="topup-hero"><div class="flex items-start justify-between gap-3"><div><div class="text-[10px] font-extrabold tracking-[.15em] text-white/70">WALLET REFUND</div><h3 class="text-lg font-extrabold mt-1">↩️ 退回儲值金</h3><p class="text-xs text-white/80 mt-0.5">${esc(cust.name)} · 退款與餘額回沖</p></div><button onclick="closeTopUpModal()" class="w-9 h-9 rounded-full bg-white/15 text-white font-bold" aria-label="關閉">✕</button></div><div class="topup-balance mt-3 flex items-center justify-between gap-2"><span class="text-[11px] text-white/80">目前可退餘額</span><strong class="text-xl tabular-nums">$${safeNumber(cust.balance, 0).toLocaleString()}</strong></div></div>
+          <form onsubmit="submitRefundTopUpForm(event, '${escJs(cust.id)}')" class="topup-form-body space-y-3 text-xs">
             <input type="hidden" id="rf_operationId" value="${esc(newClientOperationId("REFUND"))}" />
-            <div>
+            <div class="topup-field">
               <label class="block font-bold mb-1">扣除儲值點數 ($)*</label>
               <input type="number" id="rf_points" required min="1" max="${safeNumber(cust.balance, 0)}" class="w-full px-3 py-2 rounded-xl border border-[#decbb9]" />
             </div>
-            <div>
+            <div class="topup-field">
               <label class="block font-bold mb-1">實際退還現金 ($)*</label>
               <input type="number" id="rf_cash" required min="0" class="w-full px-3 py-2 rounded-xl border border-[#decbb9]" />
             </div>
-            <div>
+            <div class="topup-field">
               <label class="block font-bold mb-1">實際退款方式（現金退款大於 $0 時必選）</label>
               <select id="rf_paymentMethod" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white"><option value="現金">現金</option><option value="轉帳">轉帳</option></select>
             </div>
             <div class="rounded-xl bg-amber-50 border border-amber-200 p-2 text-[10px] text-amber-900">現金退款上限依歷史儲值實收／點數比例計算，避免把贈點當作現金退還。退款以負向現金流記錄，不要再手動新增同一筆退款支出。</div>
-            <div>
+            <div class="topup-field">
               <label class="block font-bold mb-1">退款原因備註</label>
               <input type="text" id="rf_note" placeholder="例如：搬家申請退儲值" class="w-full px-3 py-2 rounded-xl border border-[#decbb9]" />
             </div>
-            <div class="flex justify-end gap-2 pt-2">
+            <div class="flex justify-end gap-2 pt-3 mt-1 border-t border-[#eee2d8]">
               <button type="button" onclick="closeTopUpModal()" class="px-3.5 py-2 rounded-xl bg-[#f3ece5] font-bold">取消</button>
               <button type="submit" id="rf_submitBtn" class="px-4 py-2 rounded-xl font-bold btn-primary">確認退儲值</button>
             </div>
@@ -7697,27 +7731,23 @@
         `;
       } else {
         box.innerHTML = `
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="text-base font-bold text-[#33241d]">🔁 轉移儲值金｜從 ${esc(cust.name)}</h3>
-            <button onclick="closeTopUpModal()" class="text-sm text-[#8b7365] font-bold">✕</button>
-          </div>
-          <p class="text-xs text-[#7c6557] mb-3">轉出方目前餘額：<strong class="text-[#8c5e43]">$${safeNumber(cust.balance, 0).toLocaleString()}</strong></p>
-          <form onsubmit="submitTransferForm(event, '${escJs(cust.id)}')" class="space-y-3 text-xs">
-            <div>
+          <div class="topup-hero"><div class="flex items-start justify-between gap-3"><div><div class="text-[10px] font-extrabold tracking-[.15em] text-white/70">WALLET TRANSFER</div><h3 class="text-lg font-extrabold mt-1">🔁 轉移儲值金</h3><p class="text-xs text-white/80 mt-0.5">從 ${esc(cust.name)} 轉出</p></div><button onclick="closeTopUpModal()" class="w-9 h-9 rounded-full bg-white/15 text-white font-bold" aria-label="關閉">✕</button></div><div class="topup-balance mt-3 flex items-center justify-between gap-2"><span class="text-[11px] text-white/80">轉出方目前餘額</span><strong class="text-xl tabular-nums">$${safeNumber(cust.balance, 0).toLocaleString()}</strong></div></div>
+          <form onsubmit="submitTransferForm(event, '${escJs(cust.id)}')" class="topup-form-body space-y-3 text-xs">
+            <div class="topup-field">
               <label class="block font-bold mb-1">接收儲值金的會員 *</label>
               <select id="tr_toCustomerId" required class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white">
                 ${otherCustomers.map(o => `<option value="${esc(o.id)}">${esc(o.name)}（餘額 $${safeNumber(o.balance, 0)}）</option>`).join("")}
               </select>
             </div>
-            <div>
+            <div class="topup-field">
               <label class="block font-bold mb-1">轉移金額 ($)*</label>
               <input type="number" id="tr_amount" required min="1" max="${safeNumber(cust.balance, 0)}" class="w-full px-3 py-2 rounded-xl border border-[#decbb9]" />
             </div>
-            <div>
+            <div class="topup-field">
               <label class="block font-bold mb-1">備註</label>
               <input type="text" id="tr_note" placeholder="例如：親友共用轉移" class="w-full px-3 py-2 rounded-xl border border-[#decbb9]" />
             </div>
-            <div class="flex justify-end gap-2 pt-2">
+            <div class="flex justify-end gap-2 pt-3 mt-1 border-t border-[#eee2d8]">
               <button type="button" onclick="closeTopUpModal()" class="px-3.5 py-2 rounded-xl bg-[#f3ece5] font-bold">取消</button>
               <button type="submit" id="tr_submitBtn" class="px-4 py-2 rounded-xl font-bold btn-primary">確認轉移</button>
             </div>
