@@ -4556,8 +4556,16 @@
     function splitServiceItems(service) {
       let text = String(service || "");
       if (!text.trim()) return [];
-      // 服務名稱可能本身含「+」（例如 VIO + 腋下），先保護完整價目名稱再拆分。
+      // 客戶端舊預約可能未附服務目錄；此 RICA 組合品名中的「VIO + 腋下」是品名本身，不是多項服務分隔符。
       const protectedNames = [];
+      const legacyRicaCombo = /RICA\s+熱蠟除毛\s*[（(]\s*超值組合\s*[）)]\s*VIO\s*[+＋]\s*腋下\s*[（(]\s*熱蠟組合\s*[）)]/i;
+      const legacyMatch = text.match(legacyRicaCombo);
+      if (legacyMatch) {
+        const token = `__FUYU_SERVICE_${protectedNames.length}__`;
+        text = text.replace(legacyMatch[0], token);
+        protectedNames.push({ token, name: legacyMatch[0] });
+      }
+      // 服務名稱可能本身含「+」（例如 VIO + 腋下），先保護完整價目名稱再拆分。
       const catalogNames = getServiceCatalogForDisplay().map(item => String(item.name || "").trim()).filter(Boolean)
         .sort((a, b) => b.length - a.length);
       catalogNames.forEach(name => {
