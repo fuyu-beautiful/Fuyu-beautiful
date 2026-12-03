@@ -4482,7 +4482,7 @@
       let matchedItem = srv;
 
       if (srv) {
-        const found = state.catalog.find(item => srv.indexOf(item.name) !== -1);
+        const found = getServiceCatalogForDisplay().find(item => srv.indexOf(item.name) !== -1);
         if (found) {
           if (!matchedCat) matchedCat = String(found.category || "");
           matchedItem = String(found.name || srv).trim() || srv;
@@ -4540,12 +4540,25 @@
       };
     }
 
+    function getServiceCatalogForDisplay() {
+      const items = Array.isArray(state.catalog) ? [...state.catalog] : [];
+      const portalCatalog = state.portalData && Array.isArray(state.portalData.catalog) ? state.portalData.catalog : [];
+      items.push(...portalCatalog);
+      const seen = new Set();
+      return items.filter(item => {
+        const name = String((item && item.name) || "").trim();
+        if (!name || seen.has(name)) return false;
+        seen.add(name);
+        return true;
+      });
+    }
+
     function splitServiceItems(service) {
       let text = String(service || "");
       if (!text.trim()) return [];
       // 服務名稱可能本身含「+」（例如 VIO + 腋下），先保護完整價目名稱再拆分。
       const protectedNames = [];
-      const catalogNames = (state.catalog || []).map(item => String(item.name || "").trim()).filter(Boolean)
+      const catalogNames = getServiceCatalogForDisplay().map(item => String(item.name || "").trim()).filter(Boolean)
         .sort((a, b) => b.length - a.length);
       catalogNames.forEach(name => {
         if (protectedNames.some(x => x.name === name)) return;
@@ -4593,7 +4606,7 @@
     function formatServicePartForDisplay(part) {
       const raw = String(part || "").trim();
       if (!raw) return raw;
-      const hit = (state.catalog || []).slice().sort((a, b) => String(b.name || "").length - String(a.name || "").length).find(item => {
+      const hit = getServiceCatalogForDisplay().slice().sort((a, b) => String(b.name || "").length - String(a.name || "").length).find(item => {
         const name = String(item.name || "").trim();
         return name && (raw === name || raw.indexOf(name) !== -1);
       });
