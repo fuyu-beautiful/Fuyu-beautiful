@@ -1252,9 +1252,9 @@
   <main id="adminView" class="max-w-6xl mx-auto px-4 pt-3 pb-8 hidden">
     <nav class="mobile-admin-nav" aria-label="後台主要分頁">
       <button type="button" onclick="switchAdminTab('home')"><span>🗓️</span>看板</button>
-      <button type="button" onclick="switchAdminTab('dashboard')"><span>📊</span>數據</button>
       <button type="button" onclick="switchAdminTab('customers')"><span>♙</span>會員</button>
       <button type="button" onclick="switchAdminTab('coupons')"><span>◇</span>優惠券</button>
+      <button type="button" onclick="switchAdminTab('dashboard')"><span>📊</span>數據</button>
       <button type="button" onclick="switchAdminTab('finance')"><span>＄</span>帳務</button>
       <button type="button" onclick="switchAdminTab('management')"><span>⚙</span>管理</button>
     </nav>
@@ -1340,7 +1340,7 @@
               + 預約
             </button>
           </div>
-          <div id="dayBookingsFilterBar" class="flex flex-wrap gap-1.5"></div>
+          <div id="dayBookingsFilterBar" class="flex flex-wrap items-center gap-1.5"></div>
           <div id="dayBookingsList" class="space-y-2.5"></div>
         </div>
       </div>
@@ -4843,8 +4843,8 @@
             即將到 ${soonCount}
           </button>
           ${isToday
-            ? `<span class="px-2 py-1 rounded-full bg-[#fff7ed] text-[#9a3412] text-[10px] font-extrabold border border-[#fed7aa]">今天</span>`
-            : `<span class="px-2 py-1 rounded-full bg-[#fce7f3] text-[#9d174d] text-[10px] font-extrabold border border-[#f9a8d4] shadow-sm">非今日・已切換日期</span>`}
+            ? `<span class="inline-flex h-7 min-h-[1.75rem] self-center items-center gap-1.5 px-2.5 rounded-full bg-[#fff7ed] text-[#9a3412] text-[10px] leading-none font-extrabold border border-[#fed7aa]"><i class="w-1.5 h-1.5 rounded-full bg-[#c08457]"></i>今天</span>`
+            : `<span class="inline-flex h-7 min-h-[1.75rem] self-center items-center gap-1.5 px-2.5 rounded-full bg-[#fce7f3] text-[#9d174d] text-[10px] leading-none font-extrabold border border-[#f9a8d4]"><i class="w-1.5 h-1.5 rounded-full bg-[#db7ca3]"></i>非今日・已切換日期</span>`}
         `;
       }
 
