@@ -863,6 +863,8 @@
       .member-sticky-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
       #customerDetailContent{max-height:calc(100dvh - 1rem)}
       .dashboard-period-btn{min-width:72px}
+      .mobile-admin-nav{z-index:35}
+      .modal-backdrop:not(.hidden):not(#loadingOverlay){z-index:80!important}
     }
 
   </style>
@@ -909,11 +911,11 @@
           <button id="nav-coupons" type="button" onclick="switchAdminTab('coupons')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold tab-inactive whitespace-nowrap shrink-0">
             🎟️ 優惠券
           </button>
+          <button id="nav-dashboard" type="button" onclick="switchAdminTab('dashboard')" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold tab-inactive whitespace-nowrap shrink-0">
+            📈 數據
+          </button>
           <button id="nav-finance" type="button" onclick="switchAdminTab('finance')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold tab-inactive whitespace-nowrap shrink-0">
             💰 帳務
-          </button>
-          <button id="nav-dashboard" type="button" onclick="switchAdminTab('dashboard')" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold tab-inactive whitespace-nowrap shrink-0">
-            📊 數據
           </button>
           <button id="nav-management" type="button" onclick="switchAdminTab('management')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold tab-inactive whitespace-nowrap shrink-0">
             ⚙️ 管理
@@ -1249,8 +1251,8 @@
   <!-- ==================== 店家管理後台視圖 ==================== -->
   <main id="adminView" class="max-w-6xl mx-auto px-4 pt-3 pb-8 hidden">
     <nav class="mobile-admin-nav" aria-label="後台主要分頁">
-      <button type="button" onclick="switchAdminTab('home')"><span>▦</span>看板</button>
-      <button type="button" onclick="switchAdminTab('dashboard')"><span>▤</span>數據</button>
+      <button type="button" onclick="switchAdminTab('home')"><span>🗓️</span>看板</button>
+      <button type="button" onclick="switchAdminTab('dashboard')"><span>📊</span>數據</button>
       <button type="button" onclick="switchAdminTab('customers')"><span>♙</span>會員</button>
       <button type="button" onclick="switchAdminTab('coupons')"><span>◇</span>優惠券</button>
       <button type="button" onclick="switchAdminTab('finance')"><span>＄</span>帳務</button>
@@ -1291,7 +1293,7 @@
             </div>
           </div>
           <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#f1e7dc]">
-            <div><div class="text-[11px] font-extrabold text-[#594747]">今日工作摘要</div><div id="boardSummaryCaption" class="text-[10px] text-[#9b8577]">待辦與預約進度</div></div>
+            <div><div class="text-[11px] font-extrabold text-[#594747]">工作摘要</div><div id="boardSummaryCaption" class="text-[10px] text-[#9b8577]">預約進度與結算待辦</div></div>
             <span class="text-[10px] font-bold text-[#9b8577]">點擊數字可查看</span>
           </div>
           <div id="boardStatsRow" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
@@ -4205,10 +4207,9 @@
         const click = isPending ? "openReminderModal('pending')" : isDone ? "state.dayBookingsFilter='done'; renderDayBookings()" : action === "all" ? "state.dayBookingsFilter='all'; renderDayBookings()" : "state.dayBookingsFilter='settle'; renderDayBookings()";
         return `<button type="button" ${disabled ? "disabled" : ""} onclick="${click}" class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-left transition ${baseCls} ${disabled ? "opacity-50 cursor-not-allowed" : "hover:-translate-y-px"}"><span class="text-[11px] font-extrabold leading-tight">${labelText}</span><span class="min-w-[1.35rem] text-right text-base font-extrabold tabular-nums leading-none">${count}</span></button>`;
       };
-      row.className = "grid grid-cols-2 gap-1.5 sm:grid-cols-4";
+      row.className = "grid grid-cols-3 gap-1.5";
       row.innerHTML = [
         chip("📅 預約總數", listCountApproved(dateStr), "all", "bg-[#fffaf5] border-[#f0e0d0] text-[#6a4f3f]"),
-        chip("🟣 待審核", dayPending, "pending", "bg-violet-50 border-violet-200 text-violet-800"),
         chip("🟠 待結算", notArrived, "settle", "bg-amber-50 border-amber-200 text-amber-900"),
         chip("🟢 已完成", done, "done", "bg-emerald-50 border-emerald-200 text-emerald-800")
       ].join("");
