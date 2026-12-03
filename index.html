@@ -776,13 +776,21 @@
 
     /* ---------- 月曆手機精簡 ---------- */
     .cal-mobile-summary { display: none; }
+    .cal-mobile-appt { display:flex; align-items:center; gap:.12rem; width:100%; min-width:0; overflow:hidden; color:#4b3a31; font-size:.49rem; font-weight:850; line-height:1.15; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .cal-mobile-appt time { flex:0 0 auto; }
+    .cal-mobile-appt i { width:.28rem; height:.28rem; flex:0 0 auto; border-radius:999px; }
+    .cal-mobile-appt .cal-mobile-kind { overflow:hidden; text-overflow:ellipsis; }
+    .cal-mobile-appt.is-wax i { background:#e77a91; }
+    .cal-mobile-appt.is-japanese i { background:#35a8cf; }
+    .cal-mobile-appt.is-other i { background:#8c5e43; }
+    .cal-mobile-appt.is-mixed i { background:linear-gradient(135deg,#fb7185 0 48%,#38bdf8 52% 100%); }
+    .cal-mobile-appt.is-done { opacity:.62; }
     @media (max-width: 639px) {
       #calendarGrid { gap: .25rem !important; }
       #calendarGrid > button { min-height: 3.15rem !important; padding: .22rem .25rem !important; border-radius: .65rem !important; }
-      #calendarGrid .calendar-booking-item, #calendarGrid .calendar-block-banner, #calendarGrid .calendar-extra-count { display: none !important; }
-      #calendarGrid .cal-mobile-summary { display: flex; flex-wrap: wrap; gap: 2px; margin-top: .15rem; }
-      #calendarGrid .cal-mobile-summary i { width: .32rem; height: .32rem; border-radius: 999px; display: inline-block; }
-      #calendarGrid .cal-mobile-summary .cal-more { font-size: .5rem; font-weight: 900; color: #8c5e43; line-height: 1; }
+              #calendarGrid .calendar-booking-item, #calendarGrid .calendar-block-banner, #calendarGrid .calendar-extra-count { display: none !important; }
+      #calendarGrid .cal-mobile-summary { display: flex; flex-direction:column; align-items:stretch; gap:1px; min-width:0; margin-top:.12rem; text-align:left; }
+      #calendarGrid .cal-mobile-summary .cal-more { align-self:flex-start; padding-left:.38rem; font-size:.48rem; font-weight:900; color:#8c5e43; line-height:1.1; }
       #calendarGrid > div { min-height: 3.15rem !important; border-radius: .65rem !important; }
     }
     #calendarCardBody.is-collapsed { display: none; }
@@ -1340,6 +1348,7 @@
             <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
           </div>
           <div id="calendarGrid" class="grid grid-cols-7 gap-1 sm:gap-1.5 text-xs"></div>
+          <div class="text-[10px] leading-relaxed text-[#8b7365]">日期格顯示預約時間與分類色標；點選日期可查看客戶及完整服務項目。</div>
 
           <!-- 圖例列 + 本月壽星 -->
           <div class="mt-3 pt-2.5 border-t border-[#f2e8df] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6d5648]">
@@ -4718,7 +4727,7 @@
         if (fullBlockObj) {
           const reasonTxt = esc(fullBlockObj.reason || "公休／不開放");
           blockBanner = `
-            <div class="w-full px-1.5 py-0.5 rounded-md bg-red-600 text-white text-[10px] font-extrabold leading-tight shadow-2xs truncate" title="整天禁約：${reasonTxt}">
+            <div class="calendar-block-banner w-full px-1.5 py-0.5 rounded-md bg-red-600 text-white text-[10px] font-extrabold leading-tight shadow-2xs truncate" title="整天禁約：${reasonTxt}">
               🚫 整天禁約${fullBlockObj.reason ? `·${reasonTxt}` : ""}
             </div>
           `;
@@ -4726,13 +4735,13 @@
           const shownBlocks = partialBlocks.slice(0, 2).map(blk => {
             const rTxt = esc(blk.reason || "禁約時段");
             return `
-              <div class="w-full px-1 py-0.5 rounded bg-red-600/90 text-white text-[10px] font-extrabold leading-tight truncate tabular-nums" title="禁約 ${esc(blk.startTime)}-${esc(blk.endTime)}（${rTxt}）">
+              <div class="calendar-block-banner w-full px-1 py-0.5 rounded bg-red-600/90 text-white text-[10px] font-extrabold leading-tight truncate tabular-nums" title="禁約 ${esc(blk.startTime)}-${esc(blk.endTime)}（${rTxt}）">
                 🚫 ${esc(blk.startTime)}-${esc(blk.endTime)}
               </div>
             `;
           }).join("");
           const moreBlk = partialBlocks.length > 2
-            ? `<div class="text-[9px] font-extrabold text-red-700 px-1">+${partialBlocks.length - 2} 禁約</div>`
+            ? `<div class="calendar-block-banner text-[9px] font-extrabold text-red-700 px-1">+${partialBlocks.length - 2} 禁約</div>`
             : "";
           blockBanner = shownBlocks + moreBlk;
         }
@@ -4757,8 +4766,31 @@
           `;
         }).join("");
 
+        const mobileBookingPreview = Math.min(2, dayBks.length);
+        const mobileItemsHtml = dayBks.slice(0, mobileBookingPreview).map(b => {
+          const st = getServiceColorStyle(b);
+          const displayService = getBookingServiceDisplayText(b);
+          const serviceText = String(displayService || "");
+          const categoryShort = st.typeKey === "wax" ? "蠟"
+            : st.typeKey === "japanese" ? (serviceText.includes("冰肌") ? "冰" : "日")
+            : st.typeKey === "mixed" ? "混" : "其他";
+          const typeClass = st.typeKey === "wax" ? "is-wax"
+            : st.typeKey === "japanese" ? "is-japanese"
+            : st.typeKey === "mixed" ? "is-mixed" : "is-other";
+          const doneClass = b.status === "已完成" ? "is-done" : "";
+          const details = `${b.startTime || "時間未記錄"} ${b.customerName || "客戶"}・${st.typeLabel}・${serviceText || "未指定項目"}`;
+          return `<span class="cal-mobile-appt ${typeClass} ${doneClass}" title="${esc(details)}"><time>${esc(b.startTime || "--:--")}</time><i aria-hidden="true"></i><span class="cal-mobile-kind">${categoryShort}</span></span>`;
+        }).join("");
+        const mobileExtraCount = dayBks.length > mobileBookingPreview
+          ? `<span class="cal-more">+${dayBks.length - mobileBookingPreview} 筆</span>` : "";
+        const mobileSummaryHtml = mobileItemsHtml
+          ? `<span class="cal-mobile-summary" aria-hidden="true">${mobileItemsHtml}${mobileExtraCount}</span>` : "";
+        const bookingAria = dayBks.length
+          ? `，${dayBks.length}筆預約：${dayBks.map(b => `${b.startTime || "時間未記錄"} ${b.customerName || "客戶"} ${getServiceColorStyle(b).typeLabel} ${getBookingServiceDisplayText(b) || "未指定項目"}`).join("；")}`
+          : "，無預約";
+
         const extraCount = dayBks.length > maxBookingPreview
-          ? `<div class="text-[10px] font-bold text-[#8c5e43] px-1">+${dayBks.length - maxBookingPreview} 筆預約</div>`
+          ? `<div class="calendar-extra-count text-[10px] font-bold text-[#8c5e43] px-1">+${dayBks.length - maxBookingPreview} 筆預約</div>`
           : "";
 
         let cardSurfaceClass = "bg-[#fcfaf8] hover:bg-[#f6efe8] border-[#ede1d5]";
@@ -4775,7 +4807,7 @@
         }
 
         cells.push(`
-          <button type="button" onclick="selectCalendarDate('${dateStr}')" class="min-h-[84px] p-1 sm:p-1.5 rounded-xl flex flex-col items-start justify-start border transition text-left overflow-hidden ${cardSurfaceClass}">
+          <button type="button" onclick="selectCalendarDate('${dateStr}')" aria-label="${esc(`${dateStr}${bookingAria}`)}" title="${esc(`${dateStr}${bookingAria}`)}" class="min-h-[84px] p-1 sm:p-1.5 rounded-xl flex flex-col items-start justify-start border transition text-left overflow-hidden ${cardSurfaceClass}">
             <div class="w-full flex items-center justify-between mb-0.5">
               <span class="text-xs font-extrabold ${fullBlockObj ? "text-red-700" : isSelected ? "text-[#8c5e43]" : isToday ? "text-[#c2410c]" : "text-[#3a2a22]"}">${day}${isToday && !isSelected ? "<span class=\"ml-0.5 text-[9px]\">今</span>" : ""}</span>
               ${fullBlockObj
@@ -4785,6 +4817,7 @@
             </div>
             <div class="w-full space-y-1">
               ${blockBanner}
+              ${mobileSummaryHtml}
               ${itemsHtml}
               ${extraCount}
             </div>
