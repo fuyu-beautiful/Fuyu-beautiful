@@ -525,6 +525,346 @@
     .settlement-line.refund { padding:.5rem .6rem; border:1px solid #fed7aa; border-radius:.75rem; background:#fff7ed; }
     .settlement-line.refund .settlement-line-label, .settlement-line.refund .settlement-line-value { color:#9a3412; }
     @media (max-width:640px) { .settlement-line { gap:.5rem; } .settlement-line-value { max-width:62%; } }
+
+    /* ==================================================================
+       FUYU UI 2.0｜統一設計系統（按鈕層級／狀態／提示／金額／區塊）
+       ================================================================== */
+    :root {
+      --fy-ok: #2f7d5b;
+      --fy-ok-bg: #eef8f3;
+      --fy-warn: #9a6700;
+      --fy-warn-bg: #fff8e6;
+      --fy-danger: #b42318;
+      --fy-danger-bg: #fdf1f0;
+      --fy-info: #2b6b8a;
+      --fy-info-bg: #eef7fb;
+      --fy-violet: #5b4b8a;
+      --fy-violet-bg: #f3f0fb;
+      --fy-line: #eadfd7;
+      --fy-line-soft: #f2e8df;
+      --fy-ink: #33241d;
+      --fy-muted: #8d7971;
+      --fy-radius: 1rem;
+    }
+    @keyframes fy-spin { to { transform: rotate(360deg); } }
+    @keyframes fy-toast-in { from { opacity: 0; transform: translateY(-8px) scale(.98); } to { opacity: 1; transform: none; } }
+    @keyframes fy-bar { from { width: 100%; } to { width: 0%; } }
+
+    /* ---------- 按鈕層級：主要 / 次要 / 輕量 / 危險 ---------- */
+    .fy-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+      min-height: 2.5rem; padding: .5rem .9rem; border-radius: .9rem;
+      font-size: .78rem; font-weight: 800; line-height: 1.2; letter-spacing: .01em;
+      border: 1px solid transparent; white-space: nowrap;
+      transition: transform .12s ease, box-shadow .18s ease, background .18s ease, border-color .18s ease, opacity .18s ease;
+    }
+    .fy-btn:active { transform: scale(.97); }
+    .fy-btn:disabled { opacity: .55; cursor: not-allowed; }
+    .fy-btn--primary { background: linear-gradient(135deg, #b98282 0%, #956767 100%); color: #fff; box-shadow: 0 5px 14px rgba(149,103,103,.18); }
+    .fy-btn--secondary { background: #fff; border-color: #e3d5c7; color: #5c4638; }
+    .fy-btn--secondary:hover:not(:disabled) { background: #fffaf7; border-color: #d9bea6; }
+    .fy-btn--ghost { background: #f6efeb; color: #6a4f3f; }
+    .fy-btn--ghost:hover:not(:disabled) { background: #f0e3df; }
+    .fy-btn--soft { background: #fff6f2; border-color: #f0dcd5; color: #956767; }
+    .fy-btn--danger { background: #fff; border-color: #f3c6c6; color: var(--fy-danger); }
+    .fy-btn--danger:hover:not(:disabled) { background: #fdf1f0; }
+    .fy-btn--danger-solid { background: #b42318; color: #fff; box-shadow: 0 5px 14px rgba(180,35,24,.2); }
+    .fy-btn--sm { min-height: 2.1rem; padding: .35rem .65rem; border-radius: .7rem; font-size: .68rem; }
+    .fy-btn--xs { min-height: 1.8rem; padding: .25rem .55rem; border-radius: .6rem; font-size: .64rem; }
+    .fy-btn--block { width: 100%; }
+    .fy-btn.is-busy, .btn-primary.is-busy, button.is-busy { pointer-events: none; opacity: .82; }
+    .fy-btn.is-busy::before, .btn-primary.is-busy::before, button.is-busy::before {
+      content: ""; width: .85rem; height: .85rem; flex: 0 0 .85rem; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; animation: fy-spin .7s linear infinite;
+    }
+    .fy-btn--secondary.is-busy::before, .fy-btn--ghost.is-busy::before, .fy-btn--danger.is-busy::before,
+    .btn-primary.is-busy.is-light::before { border-color: rgba(89,71,71,.2); border-top-color: #594747; }
+    .btn-primary { min-height: 2.5rem; font-weight: 800; }
+    .btn-primary:active { transform: scale(.98); }
+    .fy-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: 999px; border: 1px solid var(--fy-line); background: #fff; color: #6a4f3f; }
+
+    /* ---------- 狀態膠囊：一致色票＋圖示 ---------- */
+    .fy-status {
+      display: inline-flex; align-items: center; gap: .25rem; padding: .2rem .5rem;
+      border-radius: 999px; border: 1px solid transparent; font-size: .62rem; font-weight: 800;
+      line-height: 1.25; white-space: nowrap;
+    }
+    .fy-status .fy-status__ico { font-size: .68rem; line-height: 1; }
+    .fy-status[data-tone="pending"] { background: var(--fy-warn-bg); color: var(--fy-warn); border-color: #f3dfa8; }
+    .fy-status[data-tone="upcoming"] { background: #eef6fb; color: #24637f; border-color: #cfe6f2; }
+    .fy-status[data-tone="arrived"] { background: #eaf7f2; color: #1f6b52; border-color: #c8e8dc; }
+    .fy-status[data-tone="done"] { background: #f2efec; color: #6b5b51; border-color: #e4dcd4; }
+    .fy-status[data-tone="change"] { background: var(--fy-violet-bg); color: var(--fy-violet); border-color: #ddd5f0; }
+    .fy-status[data-tone="cancel"] { background: var(--fy-danger-bg); color: var(--fy-danger); border-color: #f3c6c6; }
+    .fy-status[data-tone="muted"] { background: #f4f1ee; color: #8a7c72; border-color: #e8e0d8; }
+    .fy-status[data-tone="ok"] { background: var(--fy-ok-bg); color: var(--fy-ok); border-color: #cfe9dd; }
+    .fy-status[data-tone="expired"] { background: #fff4e2; color: #a15c0b; border-color: #f5ddb4; }
+    .fy-status[data-tone="used"] { background: var(--fy-info-bg); color: var(--fy-info); border-color: #d3e8f1; }
+    .fy-status[data-tone="new"] { background: #fff1f2; color: #a3324a; border-color: #f6cfd6; }
+    .fy-status--lg { padding: .28rem .65rem; font-size: .68rem; }
+
+    /* ---------- Toast 分級 ---------- */
+    #toastBox { pointer-events: none; }
+    .fy-toast {
+      position: relative; overflow: hidden; display: flex; align-items: flex-start; gap: .6rem;
+      padding: .7rem .8rem .75rem; border-radius: 1rem; background: #fffdfb;
+      border: 1px solid var(--fy-line); border-left: 4px solid var(--fy-info);
+      box-shadow: 0 14px 36px rgba(55,38,34,.16); color: var(--fy-ink);
+      animation: fy-toast-in .22s ease both;
+    }
+    .fy-toast__icon { flex: 0 0 1.6rem; width: 1.6rem; height: 1.6rem; border-radius: .55rem; display: flex; align-items: center; justify-content: center; font-size: .85rem; background: var(--fy-info-bg); color: var(--fy-info); }
+    .fy-toast__body { min-width: 0; flex: 1 1 auto; }
+    .fy-toast__title { font-size: .62rem; font-weight: 900; letter-spacing: .08em; color: var(--fy-info); }
+    .fy-toast__msg { margin-top: .1rem; font-size: .78rem; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+    .fy-toast__bar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--fy-info); opacity: .55; animation: fy-bar 3.4s linear forwards; }
+    .fy-toast[data-level="success"] { border-left-color: var(--fy-ok); }
+    .fy-toast[data-level="success"] .fy-toast__icon { background: var(--fy-ok-bg); color: var(--fy-ok); }
+    .fy-toast[data-level="success"] .fy-toast__title { color: var(--fy-ok); }
+    .fy-toast[data-level="success"] .fy-toast__bar { background: var(--fy-ok); }
+    .fy-toast[data-level="error"] { border-left-color: var(--fy-danger); }
+    .fy-toast[data-level="error"] .fy-toast__icon { background: var(--fy-danger-bg); color: var(--fy-danger); }
+    .fy-toast[data-level="error"] .fy-toast__title { color: var(--fy-danger); }
+    .fy-toast[data-level="error"] .fy-toast__bar { background: var(--fy-danger); }
+    .fy-toast[data-level="warning"] { border-left-color: #d97706; }
+    .fy-toast[data-level="warning"] .fy-toast__icon { background: var(--fy-warn-bg); color: var(--fy-warn); }
+    .fy-toast[data-level="warning"] .fy-toast__title { color: var(--fy-warn); }
+    .fy-toast[data-level="warning"] .fy-toast__bar { background: #d97706; }
+
+    /* ---------- 金額：正負號一致 ---------- */
+    .fy-amt { font-variant-numeric: tabular-nums; font-weight: 900; letter-spacing: -.01em; }
+    .fy-amt--plus { color: var(--fy-ok); }
+    .fy-amt--minus { color: var(--fy-danger); }
+    .fy-amt--zero { color: #8a7c72; }
+    .fy-amt__sign { display: inline-block; min-width: .55em; }
+
+    /* ---------- 區塊卡 ---------- */
+    .fy-section { background: #fffdfb; border: 1px solid var(--fy-line); border-radius: 1.25rem; box-shadow: 0 6px 20px rgba(105,77,77,.05); overflow: hidden; }
+    .fy-section__head { display: flex; align-items: center; gap: .6rem; padding: .8rem .95rem; border-bottom: 1px solid var(--fy-line-soft); }
+    .fy-section__icon { flex: 0 0 2rem; width: 2rem; height: 2rem; border-radius: .7rem; display: flex; align-items: center; justify-content: center; background: #f7ede8; font-size: .95rem; }
+    .fy-section__title { font-size: .8rem; font-weight: 900; color: var(--fy-ink); line-height: 1.25; }
+    .fy-section__sub { font-size: .63rem; color: var(--fy-muted); margin-top: .1rem; line-height: 1.35; }
+    .fy-section__body { padding: .85rem .95rem 1rem; }
+    .fy-section__action { margin-left: auto; display: flex; gap: .4rem; flex-wrap: wrap; justify-content: flex-end; }
+
+    /* ---------- 頁首 ---------- */
+    .fy-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; padding: 1rem; border-radius: 1.25rem; border: 1px solid var(--fy-line); background: linear-gradient(135deg, #fffdfb 0%, #fbf2ed 100%); }
+    .fy-page-head__eyebrow { font-size: .58rem; font-weight: 900; letter-spacing: .16em; color: #a47768; }
+    .fy-page-head__title { margin-top: .2rem; font-size: 1.05rem; font-weight: 900; color: #4d3a33; line-height: 1.2; }
+    .fy-page-head__sub { margin-top: .25rem; font-size: .68rem; color: var(--fy-muted); line-height: 1.45; }
+
+    /* ---------- 分段控制 ---------- */
+    .fy-seg { display: flex; gap: .25rem; padding: .25rem; border-radius: .9rem; background: #f5eee9; border: 1px solid #ecdfd5; overflow-x: auto; scrollbar-width: none; }
+    .fy-seg::-webkit-scrollbar { display: none; }
+    .fy-seg button { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 2.2rem; padding: .4rem .7rem; border-radius: .65rem; font-size: .7rem; font-weight: 800; color: #8d7971; white-space: nowrap; }
+    .fy-seg button.is-active { background: #fff; color: #956767; box-shadow: 0 2px 8px rgba(105,77,77,.1); }
+    .fy-seg__count { font-size: .6rem; padding: .05rem .3rem; border-radius: 999px; background: #f1e7e0; color: #7c6557; }
+    .fy-seg button.is-active .fy-seg__count { background: #f7e9e4; color: #956767; }
+
+    /* ---------- 提示框 ---------- */
+    .fy-alert { display: flex; align-items: flex-start; gap: .55rem; padding: .65rem .75rem; border-radius: .9rem; border: 1px solid #f3dfa8; background: var(--fy-warn-bg); color: #7a5200; font-size: .7rem; line-height: 1.5; }
+    .fy-alert--danger { border-color: #f3c6c6; background: var(--fy-danger-bg); color: #8f1d14; }
+    .fy-alert--info { border-color: #d3e8f1; background: var(--fy-info-bg); color: #1f5468; }
+    .fy-alert--ok { border-color: #cfe9dd; background: var(--fy-ok-bg); color: #1f5c45; }
+    .fy-alert__ico { flex: 0 0 auto; font-size: .95rem; line-height: 1.2; }
+
+    /* ---------- 首頁今日工作摘要 ---------- */
+    .fy-today { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .4rem; }
+    .fy-today__item { position: relative; text-align: left; padding: .55rem .55rem .5rem; border-radius: .85rem; border: 1px solid var(--fy-line-soft); background: #fff; }
+    .fy-today__item b { display: block; font-size: 1.05rem; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .fy-today__item span { display: block; margin-top: .2rem; font-size: .6rem; font-weight: 800; color: var(--fy-muted); }
+    .fy-today__item.is-warn { background: #fffaf0; border-color: #f6e3bb; }
+    .fy-today__item.is-warn b { color: var(--fy-warn); }
+    .fy-today__item.is-ok { background: #f4faf7; border-color: #d5eade; }
+    .fy-today__item.is-ok b { color: var(--fy-ok); }
+    .fy-today__item.is-cash { background: #fff6f4; border-color: #f2dcd6; }
+    .fy-today__item.is-cash b { color: #956767; }
+    .fy-today__focus { display: flex; align-items: center; gap: .5rem; margin-top: .55rem; padding: .55rem .7rem; border-radius: .85rem; background: linear-gradient(90deg,#fdf3ec,#fffaf7); border: 1px solid #f0dfd2; }
+    .fy-today__focus-ico { flex: 0 0 1.7rem; width: 1.7rem; height: 1.7rem; border-radius: .55rem; background: #fff; display: flex; align-items: center; justify-content: center; font-size: .85rem; }
+    .fy-today__focus-text { min-width: 0; flex: 1 1 auto; font-size: .7rem; font-weight: 800; color: #6a4f3f; line-height: 1.4; }
+    .fy-today__focus-text small { display: block; font-size: .6rem; font-weight: 700; color: var(--fy-muted); }
+
+    /* ---------- 營運洞察 ---------- */
+    .fy-insights { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .5rem; }
+    .fy-insight { display: flex; gap: .55rem; padding: .65rem .7rem; border-radius: .9rem; border: 1px solid var(--fy-line-soft); background: #fff; }
+    .fy-insight__ico { flex: 0 0 1.6rem; width: 1.6rem; height: 1.6rem; border-radius: .55rem; display: flex; align-items: center; justify-content: center; font-size: .8rem; background: #f7ede8; }
+    .fy-insight__label { font-size: .58rem; font-weight: 900; letter-spacing: .06em; color: #a47768; }
+    .fy-insight__text { margin-top: .15rem; font-size: .68rem; font-weight: 700; color: #594747; line-height: 1.45; }
+    .fy-insight__text strong { font-weight: 900; color: #33241d; }
+    .fy-insight[data-tone="ok"] { background: #f7fbf9; border-color: #d9ece3; }
+    .fy-insight[data-tone="warn"] { background: #fffbf3; border-color: #f5e6c6; }
+    .fy-insight[data-tone="danger"] { background: #fff8f7; border-color: #f3d3d0; }
+    @media (max-width: 420px) { .fy-insights { grid-template-columns: 1fr; } }
+
+    /* ---------- 交易紀錄類型色 ---------- */
+    .fy-record { display: flex; align-items: flex-start; gap: .6rem; padding: .65rem .7rem; border-radius: .9rem; border: 1px solid var(--fy-line-soft); background: #fff; }
+    .fy-record__ico { flex: 0 0 1.9rem; width: 1.9rem; height: 1.9rem; border-radius: .65rem; display: flex; align-items: center; justify-content: center; font-size: .85rem; }
+    .fy-record__main { flex: 1 1 auto; min-width: 0; }
+    .fy-record__top { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; }
+    .fy-record__title { font-size: .72rem; font-weight: 800; color: var(--fy-ink); line-height: 1.35; overflow-wrap: anywhere; }
+    .fy-record__meta { margin-top: .15rem; font-size: .62rem; color: var(--fy-muted); line-height: 1.4; overflow-wrap: anywhere; }
+    .fy-record__amt { flex: 0 0 auto; font-size: .78rem; font-weight: 900; text-align: right; }
+    .fy-record[data-kind="topup"] .fy-record__ico { background: #eaf7f2; color: #1f6b52; }
+    .fy-record[data-kind="service"] .fy-record__ico { background: #fff1ec; color: #a05a3f; }
+    .fy-record[data-kind="package"] .fy-record__ico { background: var(--fy-violet-bg); color: var(--fy-violet); }
+    .fy-record[data-kind="deduct"] .fy-record__ico { background: var(--fy-info-bg); color: var(--fy-info); }
+    .fy-record[data-kind="refund"] .fy-record__ico { background: var(--fy-warn-bg); color: var(--fy-warn); }
+    .fy-record[data-kind="transfer"] .fy-record__ico { background: #f3f0ea; color: #6b5b51; }
+    .fy-record[data-kind="expense"] .fy-record__ico { background: var(--fy-danger-bg); color: var(--fy-danger); }
+    .fy-record__tag { display: inline-flex; align-items: center; gap: .2rem; padding: .1rem .4rem; border-radius: .4rem; font-size: .58rem; font-weight: 800; }
+
+    /* ---------- 優惠券預覽票券 ---------- */
+    .fy-ticket { position: relative; display: flex; align-items: stretch; border-radius: 1rem; overflow: hidden; background: linear-gradient(135deg,#fff8f2 0%,#fbe9df 100%); border: 1px solid #eed7c8; box-shadow: 0 8px 22px rgba(149,103,103,.08); }
+    .fy-ticket__main { flex: 1 1 auto; min-width: 0; padding: .8rem .85rem; }
+    .fy-ticket__brand { font-size: .55rem; font-weight: 900; letter-spacing: .18em; color: #b08272; }
+    .fy-ticket__title { margin-top: .2rem; font-size: .82rem; font-weight: 900; color: #4d3a33; line-height: 1.3; overflow-wrap: anywhere; }
+    .fy-ticket__meta { margin-top: .3rem; font-size: .62rem; color: #8d7971; }
+    .fy-ticket__stub { flex: 0 0 5.4rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; padding: .6rem .4rem; background: rgba(255,255,255,.55); border-left: 1px dashed #dcc1b2; }
+    .fy-ticket__amount { font-size: 1.05rem; font-weight: 900; color: #956767; font-variant-numeric: tabular-nums; line-height: 1; }
+    .fy-ticket__amount small { font-size: .55rem; font-weight: 800; }
+    .fy-ticket__status { font-size: .55rem; font-weight: 900; color: #8d7971; letter-spacing: .04em; }
+    .fy-ticket::before, .fy-ticket::after { content: ""; position: absolute; width: .8rem; height: .8rem; border-radius: 50%; background: #fffdfb; border: 1px solid #eed7c8; right: 5.05rem; }
+    .fy-ticket::before { top: -.45rem; }
+    .fy-ticket::after { bottom: -.45rem; }
+
+    /* ---------- 手機底部導覽 ---------- */
+    .fy-tabbar { display: none; }
+    @media (max-width: 639px) {
+      body { padding-bottom: calc(4.9rem + env(safe-area-inset-bottom)) !important; }
+      #adminMainNavWrap { display: none !important; }
+      .fy-tabbar {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; display: block;
+        background: rgba(255,253,251,.97); backdrop-filter: blur(14px);
+        border-top: 1px solid var(--fy-line); padding-bottom: env(safe-area-inset-bottom);
+        box-shadow: 0 -8px 24px rgba(89,71,71,.06);
+      }
+      .fy-tabbar__inner { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1px; padding: .3rem .2rem .35rem; }
+      .fy-tabbar button { position: relative; display: flex; flex-direction: column; align-items: center; gap: .12rem; padding: .28rem 0 .2rem; border-radius: .7rem; font-size: .56rem; font-weight: 800; color: #9b8577; letter-spacing: .01em; }
+      .fy-tabbar button .ico { font-size: 1.05rem; line-height: 1.1; filter: saturate(.85); }
+      .fy-tabbar button.is-active { color: #8c5e43; background: #f8efeb; }
+      .fy-tabbar button.is-active .ico { filter: none; transform: translateY(-1px); }
+      .fy-tabbar .fy-tab-badge { position: absolute; top: .1rem; right: 18%; min-width: 1rem; height: 1rem; padding: 0 .25rem; border-radius: 999px; background: #d97706; color: #fff; font-size: .55rem; line-height: 1rem; text-align: center; font-weight: 900; }
+      #adminView { padding-bottom: 1rem; }
+    }
+
+    /* ---------- 月曆手機精簡 ---------- */
+    .cal-mobile-summary { display: none; }
+    @media (max-width: 639px) {
+      #calendarGrid { gap: .25rem !important; }
+      #calendarGrid > button { min-height: 3.15rem !important; padding: .22rem .25rem !important; border-radius: .65rem !important; }
+      #calendarGrid .calendar-booking-item, #calendarGrid .calendar-block-banner, #calendarGrid .calendar-extra-count { display: none !important; }
+      #calendarGrid .cal-mobile-summary { display: flex; flex-wrap: wrap; gap: 2px; margin-top: .15rem; }
+      #calendarGrid .cal-mobile-summary i { width: .32rem; height: .32rem; border-radius: 999px; display: inline-block; }
+      #calendarGrid .cal-mobile-summary .cal-more { font-size: .5rem; font-weight: 900; color: #8c5e43; line-height: 1; }
+      #calendarGrid > div { min-height: 3.15rem !important; border-radius: .65rem !important; }
+    }
+    #calendarCardBody.is-collapsed { display: none; }
+    @media (min-width: 1024px) { #calendarCardBody.is-collapsed { display: block; } #calendarToggleBtn { display: none; } }
+
+    /* ---------- 手機優先細節 ---------- */
+    @media (max-width: 639px) {
+      #adminView { padding-left: .7rem; padding-right: .7rem; }
+      .fy-page-head { padding: .85rem; }
+      .fy-page-head__title { font-size: .98rem; }
+      #adminHeaderActions { gap: .35rem; }
+      #adminHeaderActions button { min-height: 2.35rem; }
+      #tab-home .glass-card, #tab-dashboard .glass-card, #tab-customers .glass-card, #tab-coupons .glass-card, #tab-finance .glass-card, #tab-management .glass-card { border-radius: 1.15rem; }
+      .fy-btn { min-height: 2.7rem; }
+      .fy-btn--sm { min-height: 2.35rem; }
+      .fy-section__head { padding: .75rem .8rem; }
+      .fy-section__body { padding: .75rem .8rem .85rem; }
+      .fy-today { gap: .3rem; }
+      .fy-today__item { padding: .5rem .45rem; }
+      .fy-today__item b { font-size: .95rem; }
+      .fy-today__item span { font-size: .56rem; }
+      .modal-backdrop > div { margin-left: auto; margin-right: auto; }
+      #issueCouponModal, #settleModal, #customerDetailModal, #bookingModal { align-items: center; }
+      .fy-ticket__stub { flex-basis: 4.9rem; }
+      .fy-ticket::before, .fy-ticket::after { right: 4.55rem; }
+    }
+    @media (max-width: 380px) {
+      .fy-today__item span { font-size: .52rem; }
+      .fy-tabbar button { font-size: .52rem; }
+    }
+
+    /* ---------- 會員詳情：四區塊 ---------- */
+    #customerDetailActionBar { position: sticky; top: 0; z-index: 5; background: rgba(255,253,251,.97); backdrop-filter: blur(10px); border-bottom: 1px solid var(--fy-line-soft); padding: .55rem .95rem .6rem; }
+    #customerDetailActionBar .fy-detail-actions { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .35rem; }
+    #customerDetailActionBar .fy-detail-actions button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; min-height: 3.15rem; padding: .35rem .2rem; border-radius: .8rem; font-size: .62rem; font-weight: 800; line-height: 1.2; }
+    #customerDetailActionBar .fy-detail-actions .ico { font-size: 1rem; }
+    #customerDetailActionBar .fy-detail-more { display: flex; gap: .4rem; margin-top: .4rem; }
+    #customerDetailActionBar .fy-detail-more button { flex: 1 1 0; min-height: 2.15rem; border-radius: .65rem; font-size: .64rem; font-weight: 800; }
+    .fy-detail-nav { position: sticky; top: 0; z-index: 4; }
+    .fy-cd-block { border: 1px solid var(--fy-line); border-radius: 1.1rem; background: #fffdfb; overflow: hidden; }
+    .fy-cd-block + .fy-cd-block { margin-top: .75rem; }
+    .fy-cd-block__head { display: flex; align-items: center; gap: .5rem; padding: .65rem .8rem; background: #fcf7f3; border-bottom: 1px solid var(--fy-line-soft); }
+    .fy-cd-block__num { flex: 0 0 1.3rem; width: 1.3rem; height: 1.3rem; border-radius: 999px; background: #956767; color: #fff; font-size: .6rem; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+    .fy-cd-block__title { font-size: .76rem; font-weight: 900; color: #33241d; }
+    .fy-cd-block__body { padding: .75rem .8rem .85rem; }
+    #customerDetailContent { display:flex; flex-direction:column; max-height:min(96dvh,920px); overflow:hidden; }
+    #customerDetailHeader { flex:0 0 auto; position:relative; z-index:5; background:rgba(255,253,251,.98); border-bottom:1px solid var(--fy-line-soft); }
+    #customerDetailBody { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+    @media (max-width: 639px) {
+      #customerDetailActionBar { padding: .5rem .8rem .55rem; }
+      #customerDetailActionBar .fy-detail-actions button { min-height: 3rem; }
+      #customerDetailContent { max-height: min(96dvh, 920px); }
+    }
+
+    /* 發券視窗：預覽與批次警示 */
+    #ic_previewWrap { transition: opacity .2s ease; }
+    .fy-batch-check { display: flex; align-items: flex-start; gap: .5rem; padding: .6rem .65rem; border-radius: .8rem; background: #fff; border: 1px solid #f3c6c6; font-size: .68rem; font-weight: 700; color: #8f1d14; line-height: 1.45; }
+    .fy-batch-check input { margin-top: .15rem; width: 1rem; height: 1rem; accent-color: #b42318; }
+
+    /* FUYU mobile-first operational layer */
+    .btn-busy-spinner{display:inline-block;width:.9rem;height:.9rem;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-.12rem;animation:fuyu-spin .7s linear infinite;margin-right:.4rem}
+    @keyframes fuyu-spin{to{transform:rotate(360deg)}}
+    button:disabled{cursor:not-allowed;filter:saturate(.72)}
+    .sync-stale{background:#fff7e6!important;color:#9a5a00!important;border-color:#f1c27a!important}
+    .dashboard-period-switch{display:flex;gap:.4rem;overflow-x:auto;padding:.2rem 0;scrollbar-width:none}
+    .dashboard-period-btn{min-height:42px;padding:.55rem 1rem;border-radius:999px;background:#f4ece6;color:#6a4f3f;font-size:.72rem;font-weight:800;white-space:nowrap;border:1px solid #eadfd7}
+    .dashboard-period-btn.active{background:#594747;color:#fff;border-color:#594747;box-shadow:0 3px 10px #59474722}
+    .dashboard-insight{display:flex;gap:.75rem;align-items:flex-start;padding:.9rem 1rem;border:1px solid #eadfd7;border-radius:1.2rem;background:linear-gradient(120deg,#fffdfb,#fff6f1)}
+    .dashboard-insight-mark{width:1.8rem;height:1.8rem;display:grid;place-items:center;border-radius:50%;background:#f3e5e2;color:#956767;font-weight:900;flex-shrink:0}
+    .dashboard-breakdown-group{padding:.9rem 1rem;border:1px solid #eadfd7;background:#fffdfb;border-radius:1rem}
+    .dashboard-breakdown-title{font-size:.73rem;font-weight:900;color:#594747;padding-bottom:.45rem;border-bottom:1px solid #f0e5da}
+    .dashboard-negative-row{background:#fff4f3}
+    .dashboard-month-card{padding:.85rem;border:1px solid #eadfd7;border-radius:1rem;background:#fffdfb;color:#594747}
+    .dashboard-month-card.negative{background:#fff5f4;border-color:#f0cccc}
+    .dashboard-month-status{font-size:.62rem;font-weight:900;padding:.2rem .5rem;border-radius:999px;background:#e8f5eb;color:#247044}
+    .dashboard-month-status.negative{background:#fde7e5;color:#a52d2a}
+    .dashboard-mobile-cards{display:none}
+    .management-group-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;padding:.25rem 0}
+    .management-group-nav button{min-height:46px;border:1px solid #eadfd7;background:#fffdfb;border-radius:1rem;color:#6a4f3f;font-size:.72rem;font-weight:850}
+    .management-group-nav button.active{background:#594747;color:white;border-color:#594747;box-shadow:0 4px 12px #59474722}
+    .management-saved-state{display:inline-flex;align-items:center;min-height:34px;padding:.35rem .7rem;border:1px solid #cfe7d3;background:#eff8f0;border-radius:999px;color:#287044;font-size:.67rem;font-weight:850}
+    .management-saved-state.dirty{border-color:#f2d28b;background:#fff7e6;color:#965a00}
+    .issue-coupon-preview{border:1px dashed #cda89a;border-radius:1rem;padding:.9rem;background:linear-gradient(135deg,#fff8f5,#f8eee8)}
+    .member-sticky-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin-top:.65rem;padding-top:.6rem;border-top:1px solid #f0e5da}
+    .member-sticky-actions button{min-height:42px;padding:.45rem .3rem;border-radius:.8rem;font-size:.68rem;font-weight:850;line-height:1.1}
+    .member-action-primary{background:#956767;color:white;box-shadow:0 3px 9px #95676722}
+    .member-action-secondary{background:#f5eeea;color:#594747;border:1px solid #eadfd7}
+    .member-action-warning{background:#fff3de;color:#965a00;border:1px solid #f2d28b}
+    .member-tx-type{display:inline-flex;align-items:center;padding:.18rem .5rem;border-radius:999px;font-size:.62rem;font-weight:900}
+    .member-tx-credit{background:#e8f5eb;color:#247044}.member-tx-spend{background:#e8f2fc;color:#245987}
+    .member-tx-refund{background:#fff1df;color:#9a5a00}.member-tx-service{background:#f1eafe;color:#65469a}
+    .member-tx-package{background:#e9e9fb;color:#45458c}.member-tx-neutral{background:#f0ece8;color:#6a4f3f}
+    .finance-refund-row{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.8rem;border:1px solid #f0d2d2;border-radius:1rem;background:#fffafa;font-size:.75rem}
+    .mobile-admin-nav{display:none}
+    @media(max-width:640px){
+      body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+      #adminView{padding-left:.75rem;padding-right:.75rem;padding-bottom:1.5rem}
+      .mobile-admin-nav{position:fixed;z-index:60;left:.5rem;right:.5rem;bottom:calc(.45rem + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.15rem;padding:.4rem .25rem;border:1px solid #e9ddd5;border-radius:1.15rem;background:rgba(255,253,251,.96);box-shadow:0 8px 28px rgba(55,38,34,.16);backdrop-filter:blur(12px)}
+      .mobile-admin-nav button{min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;border-radius:.8rem;color:#806a60;font-size:.58rem;font-weight:850;white-space:nowrap}
+      .mobile-admin-nav button.active{background:#f3e5e2;color:#7f4f50}
+      .mobile-admin-nav button span{font-size:1rem;line-height:1.1}
+      .dashboard-desktop-table{display:none}.dashboard-mobile-cards{display:grid;grid-template-columns:1fr;gap:.55rem}
+      .management-group-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+      .management-group-nav button{min-height:48px}
+      #managementChildNav{width:100%;flex-wrap:nowrap}
+      .member-sticky-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+      #customerDetailContent{max-height:calc(100dvh - 1rem)}
+      .dashboard-period-btn{min-width:72px}
+    }
+
   </style>
 </head>
 <body class="min-h-screen pb-14">
@@ -541,7 +881,7 @@
       </div>
 
       <div id="adminHeaderActions" class="hidden flex flex-wrap items-center gap-1.5">
-        <span id="lastSyncBadge" class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-[#f8f3ee] text-[#6a4f3f] border border-[#e7d9cb]" title="上次成功更新畫面的時間">
+        <span id="lastSyncBadge" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-[#f8f3ee] text-[#6a4f3f] border border-[#e7d9cb]" title="上次成功更新畫面的時間">
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
           <span id="lastSyncTimeText">未更新</span>
         </span>
@@ -908,6 +1248,14 @@
 
   <!-- ==================== 店家管理後台視圖 ==================== -->
   <main id="adminView" class="max-w-6xl mx-auto px-4 pt-3 pb-8 hidden">
+    <nav class="mobile-admin-nav" aria-label="後台主要分頁">
+      <button type="button" onclick="switchAdminTab('home')"><span>▦</span>看板</button>
+      <button type="button" onclick="switchAdminTab('dashboard')"><span>▤</span>數據</button>
+      <button type="button" onclick="switchAdminTab('customers')"><span>♙</span>會員</button>
+      <button type="button" onclick="switchAdminTab('coupons')"><span>◇</span>優惠券</button>
+      <button type="button" onclick="switchAdminTab('finance')"><span>＄</span>帳務</button>
+      <button type="button" onclick="switchAdminTab('management')"><span>⚙</span>管理</button>
+    </nav>
 
     <!-- ---------- 分頁 1：首頁排程 ---------- -->
     <section id="tab-home" class="space-y-4">
@@ -942,7 +1290,11 @@
                 class="h-8 px-3.5 rounded-full text-[11px] font-extrabold btn-primary shadow-sm">+ 預約</button>
             </div>
           </div>
-          <div id="boardStatsRow" class="grid grid-cols-3 gap-1.5"></div>
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#f1e7dc]">
+            <div><div class="text-[11px] font-extrabold text-[#594747]">今日工作摘要</div><div id="boardSummaryCaption" class="text-[10px] text-[#9b8577]">待辦與預約進度</div></div>
+            <span class="text-[10px] font-bold text-[#9b8577]">點擊數字可查看</span>
+          </div>
+          <div id="boardStatsRow" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
         </div>
       </div>
 
@@ -1004,7 +1356,9 @@
           <button type="button" onclick="refreshAdminData(true)" class="h-9 px-3.5 rounded-full text-xs font-extrabold bg-white border border-[#e7d2ca] text-[#956767] hover:bg-[#fff4f0]">↻ 更新數據</button>
         </div>
       </div>
+      <div id="dashboardQuickPeriods" class="dashboard-period-switch" role="group" aria-label="數據期間"></div>
       <div id="dashboardKpiGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+      <div id="dashboardInsight" class="dashboard-insight" aria-live="polite"></div>
       <details id="dashboardTrendDetails" class="admin-disclosure">
         <summary><div><div class="section-eyebrow">Trend</div><h3 class="text-sm font-extrabold text-[#594747]">年度收入與支出趨勢</h3><p class="text-[10px] text-[#8d7971] mt-0.5">點擊月份可切換帳務頁，預設收合以保持畫面清爽</p></div><span class="disclosure-chevron">⌄</span></summary>
         <div class="admin-disclosure-body"><div class="flex justify-end gap-2 mb-2 text-[10px] font-bold text-[#8d7971]"><span><i class="inline-block w-2 h-2 rounded-sm bg-[#956767]"></i> 收入</span><span><i class="inline-block w-2 h-2 rounded-sm bg-[#d8b8a8]"></i> 支出</span></div><div id="dashboardMonthlyChart" class="dashboard-chart"></div><div id="dashboardMonthLabels" class="grid grid-cols-12 gap-1 mt-1 text-center text-[9px] text-[#8d7971]"></div></div>
@@ -1015,7 +1369,10 @@
       </details>
       <details id="dashboardMonthlyDetails" class="admin-disclosure">
         <summary><div><div class="section-eyebrow">Monthly detail</div><h3 class="text-sm font-extrabold text-[#594747]">月度明細</h3><p class="text-[10px] text-[#8d7971] mt-0.5">收入、支出與淨額以試算表資料計算</p></div><div class="flex items-center gap-2"><span id="dashboardDataVersion" class="text-[10px] text-[#a28d84]"></span><span class="disclosure-chevron">⌄</span></div></summary>
-        <div class="admin-disclosure-body"><div id="dashboardMonthlyTable" class="dashboard-table-wrap"></div></div>
+        <div class="admin-disclosure-body">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3"><span class="text-[10px] text-[#8d7971]">負淨額月份以淡紅標示</span><select id="dashboardMonthlySort" onchange="state.dashboardMonthlySort=this.value;renderDashboardTab()" class="min-h-10 px-3 rounded-xl border border-[#eadfd7] bg-white text-xs font-bold text-[#594747]" aria-label="月度明細排序"><option value="date-desc">月份：新到舊</option><option value="date-asc">月份：舊到新</option><option value="income-desc">收入：高到低</option><option value="expense-desc">支出：高到低</option><option value="net-desc">淨額：高到低</option><option value="visits-desc">來客：高到低</option></select></div>
+          <div id="dashboardMonthlyTable" class="dashboard-table-wrap"></div>
+        </div>
       </details>
     </section>
 
@@ -1064,7 +1421,7 @@
           </button></div>
         </div>
 
-        <div class="grid grid-cols-3 gap-2.5 text-center">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-center">
           <button type="button" onclick="filterCouponsByStat('可使用')" class="coupon-stat-card p-3 rounded-2xl bg-white border border-[#efe2d5] hover:border-emerald-300 transition">
             <div class="text-[11px] text-[#8b7365]">可使用中</div>
             <div id="cpStatAvail" class="text-lg font-extrabold text-emerald-700 mt-0.5">0 張</div>
@@ -1076,6 +1433,15 @@
           <button type="button" onclick="filterCouponsByStat('all')" class="coupon-stat-card p-3 rounded-2xl bg-white border border-[#efe2d5] hover:border-[#c9a888] transition">
             <div class="text-[11px] text-[#8b7365]">全部</div>
             <div id="cpStatTotal" class="text-lg font-extrabold text-[#8c5e43] mt-0.5">0 張</div>
+          </button>
+          <button type="button" onclick="filterCouponsByStat('即將到期')" class="coupon-stat-card p-3 rounded-2xl bg-white border border-[#f2dfba] hover:border-amber-300 transition">
+            <div class="text-[11px] text-amber-800">30 天內到期</div><div id="cpStatExpiring" class="text-lg font-extrabold text-amber-800 mt-0.5">0 張</div>
+          </button>
+          <button type="button" onclick="filterCouponsByStat('已過期')" class="coupon-stat-card p-3 rounded-2xl bg-white border border-[#efe2d5] hover:border-rose-300 transition">
+            <div class="text-[11px] text-rose-700">已過期</div><div id="cpStatExpired" class="text-lg font-extrabold text-rose-700 mt-0.5">0 張</div>
+          </button>
+          <button type="button" onclick="filterCouponsByStat('已作廢')" class="coupon-stat-card p-3 rounded-2xl bg-white border border-[#efe2d5] hover:border-stone-300 transition">
+            <div class="text-[11px] text-stone-600">已作廢</div><div id="cpStatVoid" class="text-lg font-extrabold text-stone-600 mt-0.5">0 張</div>
           </button>
         </div>
       </div>
@@ -1096,6 +1462,7 @@
               <option value="已使用">已使用</option>
               <option value="已過期">已過期</option>
               <option value="已作廢">已作廢</option>
+              <option value="即將到期">即將到期（30天內）</option>
             </select>
           </div>
         </div>
@@ -1273,6 +1640,7 @@
             <button type="button" id="finSubBtn-expense" onclick="switchFinanceSubTab('expense')" class="h-8 px-3 rounded-full text-[11px] font-extrabold subtab-inactive whitespace-nowrap shrink-0">支出</button>
             <button type="button" id="finSubBtn-topup" onclick="switchFinanceSubTab('topup')" class="h-8 px-3 rounded-full text-[11px] font-extrabold subtab-inactive whitespace-nowrap shrink-0">儲值異動</button>
             <button type="button" id="finSubBtn-packages" onclick="switchFinanceSubTab('packages')" class="h-8 px-3 rounded-full text-[11px] font-extrabold subtab-inactive whitespace-nowrap shrink-0">套票紀錄</button>
+            <button type="button" id="finSubBtn-refunds" onclick="switchFinanceSubTab('refunds')" class="h-8 px-3 rounded-full text-[11px] font-extrabold subtab-inactive whitespace-nowrap shrink-0">退款／沖銷</button>
           </div>
           <span class="hidden sm:inline text-[10px] text-[#9b8577] shrink-0">篩選只影響下方明細</span>
         </div>
@@ -1335,6 +1703,11 @@
           <div id="transactionsListContainer" class="space-y-2"></div>
         </div>
 
+        <div id="finSubPanel-refunds" class="space-y-2.5 hidden">
+          <div class="rounded-2xl border border-rose-100 bg-rose-50/70 p-3 text-[11px] leading-relaxed text-rose-900">退款與沖銷獨立列示，金額以負號標示；如交易已同步入帳，仍建議核對原始收款與會員餘額。</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2"><input type="search" id="financeSearchRefunds" oninput="renderFinanceTab()" placeholder="搜尋會員或原因" class="col-span-2 h-10 px-3 rounded-xl border border-rose-100 text-xs bg-white"><label class="h-10 px-2 rounded-xl border border-rose-100 bg-white flex items-center gap-1 text-[10px]"><span>起</span><input type="date" id="financeFromRefunds" onchange="renderFinanceTab()" class="w-full min-w-0 bg-transparent"></label><label class="h-10 px-2 rounded-xl border border-rose-100 bg-white flex items-center gap-1 text-[10px]"><span>迄</span><input type="date" id="financeToRefunds" onchange="renderFinanceTab()" class="w-full min-w-0 bg-transparent"></label></div>
+          <div id="refundsFinanceList" class="space-y-2"></div>
+        </div>
         <div id="finSubPanel-packages" class="space-y-2.5 hidden">
           <div class="rounded-2xl border border-indigo-100 bg-gradient-to-br from-white to-indigo-50/50 p-3 space-y-2">
             <div class="flex items-center justify-between gap-2"><span class="text-[10px] font-extrabold text-indigo-900">⌕ 套票紀錄篩選</span><button type="button" onclick="clearFinanceLedgerFilters('packages')" class="text-[10px] font-bold text-indigo-800 hover:underline">清除條件</button></div>
@@ -1362,10 +1735,16 @@
           <h2 class="mt-1 text-xl sm:text-2xl font-extrabold text-[#594747]">店務管理中心</h2>
           <p class="mt-1 text-xs text-[#8d7971]">集中管理價目、禁約時段、前台內容、諮詢表與操作紀錄</p>
         </div>
-        <div class="hidden sm:flex items-center gap-2 text-[11px] font-bold text-[#956767] bg-white/70 border border-[#ecd9d1] rounded-full px-3 py-2">✦ 馥語美學營運設定</div>
+        <div class="flex items-center gap-2"><span id="managementSavedState" class="management-saved-state">✓ 設定已同步</span><div class="hidden sm:flex items-center gap-2 text-[11px] font-bold text-[#956767] bg-white/70 border border-[#ecd9d1] rounded-full px-3 py-2">✦ 馥語美學營運設定</div></div>
+      </div>
+      <div id="managementGroupNav" class="management-group-nav" role="tablist" aria-label="管理中心功能群組">
+        <button type="button" data-mgmt-group="product" onclick="switchManagementGroup('product')">💆 商品與服務</button>
+        <button type="button" data-mgmt-group="booking" onclick="switchManagementGroup('booking')">📅 預約規則</button>
+        <button type="button" data-mgmt-group="member" onclick="switchManagementGroup('member')">👥 會員與前台</button>
+        <button type="button" data-mgmt-group="audit" onclick="switchManagementGroup('audit')">🗂️ 資料與稽核</button>
       </div>
       <div class="management-nav-card glass-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2.5">
-        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 -mx-1 px-1">
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 -mx-1 px-1" id="managementChildNav">
           <button id="subtab-catalog-btn" onclick="switchManagementSubTab('catalog')" class="px-3 py-2 rounded-xl text-xs font-bold subtab-active whitespace-nowrap shrink-0" title="服務、產品與套票品項">
             💆‍♀️ 價目／套票
           </button>
@@ -1373,7 +1752,7 @@
             🚫 禁約
           </button>
           <button id="subtab-settings-btn" onclick="switchManagementSubTab('settings')" class="px-3 py-2 rounded-xl text-xs font-bold subtab-inactive whitespace-nowrap shrink-0">
-            ⚙️ 前台設定／備份
+            ⚙️ 預約與前台
           </button>
           <button id="subtab-consult-btn" onclick="switchManagementSubTab('consult')" class="px-3 py-2 rounded-xl text-xs font-bold subtab-inactive whitespace-nowrap shrink-0">
             📝 諮詢表
@@ -1384,9 +1763,8 @@
           <button id="subtab-logs-btn" onclick="switchManagementSubTab('logs')" class="px-3 py-2 rounded-xl text-xs font-bold subtab-inactive whitespace-nowrap shrink-0">
             🗒️ 操作紀錄
           </button>
-          <!-- 保留 id 以免舊程式參照失效（已併入上方分頁，不顯示） -->
-          <button id="subtab-pkgcat-btn" type="button" class="hidden" aria-hidden="true"></button>
-          <button id="subtab-reports-btn" type="button" class="hidden" aria-hidden="true"></button>
+          <button id="subtab-pkgcat-btn" onclick="switchManagementSubTab('pkgcat')" class="px-3 py-2 rounded-xl text-xs font-bold subtab-inactive whitespace-nowrap shrink-0">🎫 套票品項</button>
+          <button id="subtab-reports-btn" onclick="switchManagementSubTab('reports')" class="px-3 py-2 rounded-xl text-xs font-bold subtab-inactive whitespace-nowrap shrink-0">🗃️ 備份與匯出</button>
         </div>
 
         <div id="managementActionButtons" class="flex flex-wrap items-center gap-2">
@@ -2259,8 +2637,8 @@
         </div>
 
         <div id="ic_allCustomerHint" class="hidden issue-coupon-step">
-          <div id="ic_allCountBanner" class="w-full px-3.5 py-2.5 rounded-xl bg-[#fdf3ea] border border-[#f0d6be] font-bold text-[#8c522b]">
-            將批次發放給目前所有會員（0 位）
+          <div id="ic_allCountBanner" class="w-full px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-300 font-extrabold text-amber-900 leading-relaxed">
+            即將發放給 0 位會員 · 預計新增 0 張優惠券<br><span class="font-semibold text-[11px]">請再次確認影響範圍；發放後不會自動刪除已送出的優惠券。</span>
           </div>
         </div>
 
@@ -2276,18 +2654,23 @@
           </div>
           <div>
             <label class="block font-bold text-[#4a382f] mb-1">優惠券名稱 *</label>
-            <input type="text" id="ic_title" required class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white" placeholder="例如：熱蠟體驗折 $100" />
+            <input type="text" id="ic_title" required oninput="updateIssueCouponPreview()" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white" placeholder="例如：熱蠟體驗折 $100" />
           </div>
           <div>
             <label class="block font-bold text-[#4a382f] mb-1">折抵金額（元）</label>
-            <input type="number" id="ic_discountAmount" min="0" value="100" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white" />
+            <input type="number" id="ic_discountAmount" min="0" value="100" oninput="updateIssueCouponPreview()" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white" />
           </div>
           <div>
             <label class="block font-bold text-[#4a382f] mb-1">有效期限（月）</label>
-            <input type="number" id="ic_validityMonths" min="1" max="36" value="6" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white" />
+            <input type="number" id="ic_validityMonths" min="1" max="36" value="6" oninput="updateIssueCouponPreview()" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white" />
           </div>
         </div>
 
+        <div class="issue-coupon-preview" aria-live="polite">
+          <div class="flex items-center justify-between gap-2"><span class="text-[10px] font-extrabold tracking-wide text-[#956767]">發券預覽</span><span id="ic_previewTarget" class="px-2 py-0.5 rounded-full bg-white text-[10px] font-bold text-[#6a4f3f]">發放對象</span></div>
+          <div id="ic_previewTitle" class="mt-1.5 text-sm font-extrabold text-[#33241d]">優惠券名稱</div>
+          <div class="flex items-end justify-between gap-2 mt-2"><span id="ic_previewDiscount" class="text-lg font-extrabold text-[#956767]">折抵 $100</span><span id="ic_previewExpiry" class="text-[10px] text-[#8b7365] text-right">有效期限</span></div>
+        </div>
         <div class="issue-coupon-step">
           <label class="block font-bold text-[#4a382f] mb-1">備註說明</label>
           <input type="text" id="ic_note" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white" placeholder="例如：介紹新客、專屬回饋" />
@@ -2674,14 +3057,23 @@
       return (list || []).filter(cp => !isAnniversaryCoupon(cp));
     }
 
-    function showToast(msg, isError = false) {
+    function showToast(msg, isError = false, level = "") {
       const box = document.getElementById("toastBox");
       const inner = document.getElementById("toastInner");
+      if (!box || !inner) return;
+      const tone = level || (isError ? "error" : "success");
+      const styles = {
+        success: "bg-emerald-700", info: "bg-[#6a7885]", warning: "bg-amber-700",
+        error: "bg-[#b42318]", audit: "bg-[#9a4d16]"
+      };
       inner.textContent = msg;
-      inner.className = `px-4 py-3 rounded-2xl shadow-2xl text-sm font-bold text-white border border-white/15 text-center sm:text-left ${isError ? "bg-[#b42318]" : "bg-[#2f2622]"}`;
+      inner.dataset.level = tone;
+      inner.setAttribute("role", tone === "error" || tone === "audit" ? "alert" : "status");
+      inner.setAttribute("aria-live", tone === "error" || tone === "audit" ? "assertive" : "polite");
+      inner.className = `px-4 py-3 rounded-2xl shadow-2xl text-sm font-bold text-white border border-white/15 text-center sm:text-left ${styles[tone] || styles.info}`;
       box.classList.remove("hidden");
       clearTimeout(showToast._timer);
-      showToast._timer = setTimeout(() => box.classList.add("hidden"), 3400);
+      showToast._timer = setTimeout(() => box.classList.add("hidden"), tone === "error" || tone === "audit" ? 5200 : 3400);
     }
 
     function setLoading(show, text = "資料處理中...") {
@@ -2693,15 +3085,23 @@
     function setButtonBusy(btnEl, busy, busyLabel = "處理中...") {
       if (!btnEl) return;
       if (busy) {
-        if (!btnEl.dataset.origHtml) btnEl.dataset.origHtml = btnEl.innerHTML;
+        if (!btnEl.dataset.origHtml) {
+          btnEl.dataset.origHtml = btnEl.innerHTML;
+          btnEl.dataset.origDisabled = btnEl.disabled ? "1" : "0";
+        }
         btnEl.disabled = true;
-        btnEl.textContent = busyLabel;
+        btnEl.setAttribute("aria-busy", "true");
+        btnEl.classList.add("is-busy");
+        btnEl.innerHTML = `<span class="btn-busy-spinner" aria-hidden="true"></span><span>${esc(busyLabel)}</span>`;
       } else {
-        btnEl.disabled = false;
+        btnEl.disabled = btnEl.dataset.origDisabled === "1";
+        btnEl.removeAttribute("aria-busy");
+        btnEl.classList.remove("is-busy");
         if (btnEl.dataset.origHtml) {
           btnEl.innerHTML = btnEl.dataset.origHtml;
           delete btnEl.dataset.origHtml;
         }
+        delete btnEl.dataset.origDisabled;
       }
     }
 
@@ -2861,12 +3261,22 @@
 
     function updateLastSyncDisplay(label) {
       state.lastSyncAt = label || formatNowTimeStr();
+      state.lastSyncEpoch = Date.now();
       const badge = document.getElementById("lastSyncBadge");
       const txt = document.getElementById("lastSyncTimeText");
       if (badge && txt) {
         badge.classList.remove("hidden");
         txt.textContent = state.lastSyncAt ? `已更新 ${state.lastSyncAt}` : "未更新";
+        badge.classList.remove("sync-stale");
+        badge.title = `最後同步：${state.lastSyncAt}${state.dataVersion ? ` · 資料版本 ${state.dataVersion}` : ""}`;
       }
+      if (!updateLastSyncDisplay._timer) updateLastSyncDisplay._timer = setInterval(() => {
+        const b = document.getElementById("lastSyncBadge");
+        if (!b || !state.lastSyncEpoch) return;
+        const stale = Date.now() - state.lastSyncEpoch > 5 * 60 * 1000;
+        b.classList.toggle("sync-stale", stale);
+        b.title = stale ? `資料可能不是最新（超過 5 分鐘未同步），建議重新同步。最後同步：${state.lastSyncAt}` : `最後同步：${state.lastSyncAt}${state.dataVersion ? ` · 資料版本 ${state.dataVersion}` : ""}`;
+      }, 30000);
     }
 
     // 必須在 liff.init() 完成後讀取網址；LIFF SDK 會自行把 liff.state 還原成原始路徑／參數。
@@ -3306,6 +3716,8 @@
         document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tabName);
         const btn = document.getElementById(`nav-${t}`);
         if (btn) btn.className = `px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap shrink-0 ${t === tabName ? "tab-active" : "tab-inactive"}`;
+        const mobileBtn = document.querySelector(`.mobile-admin-nav button[onclick="switchAdminTab('${t}')"]`);
+        if (mobileBtn) mobileBtn.classList.toggle("active", t === tabName);
       });
       if (tabName === "management" && typeof switchManagementSubTab === "function") {
         // 預設開「價目」（含套票品項），並同步頂部按鈕顯示
@@ -3380,20 +3792,52 @@
       showToast("已下載完整備份 JSON");
     }
 
+    const MANAGEMENT_GROUPS = { product:["catalog","pkgcat"], booking:["blocked","settings"], member:["consult","tags"], audit:["logs","reports"] };
+    function switchManagementGroup(group) {
+      const defaults={product:"catalog",booking:"blocked",member:"consult",audit:"logs"};
+      const key=MANAGEMENT_GROUPS[group]?group:"product";
+      state.managementGroup=key;
+      document.querySelectorAll("[data-mgmt-group]").forEach(b=>b.classList.toggle("active",b.dataset.mgmtGroup===key));
+      document.querySelectorAll("#managementChildNav > button:not([aria-hidden='true'])").forEach(b=>{
+        const id=b.id||"";
+        const sub=id.includes("pkgcat")?"pkgcat":id.includes("reports")?"reports":id.includes("catalog")?"catalog":id.includes("blocked")?"blocked":id.includes("settings")?"settings":id.includes("consult")?"consult":id.includes("tags")?"tags":"logs";
+        b.classList.toggle("hidden",!(MANAGEMENT_GROUPS[key]||[]).includes(sub));
+      });
+      switchManagementSubTab(defaults[key]);
+    }
+
+    function markManagementDirty() {
+      state.managementDirty=true;
+      const el=document.getElementById("managementSavedState");
+      if(el){el.textContent="● 尚未儲存變更";el.classList.add("dirty");}
+    }
+    function clearManagementDirty() {
+      state.managementDirty=false;
+      const el=document.getElementById("managementSavedState");
+      if(el){el.textContent="✓ 設定已同步";el.classList.remove("dirty");}
+    }
     function switchManagementSubTab(sub) {
       // 管理分頁：價目／禁約／前台顯示／諮詢表／標籤庫／操作紀錄
-      if (sub === "pkgcat") sub = "catalog";
-      if (sub === "reports") sub = "settings";
+      const groupFor={catalog:"product",pkgcat:"product",blocked:"booking",settings:"booking",consult:"member",tags:"member",logs:"audit",reports:"audit"};
+      const activeGroup=groupFor[sub]||"product";
+      state.managementGroup=activeGroup;
+      document.querySelectorAll("[data-mgmt-group]").forEach(b=>b.classList.toggle("active",b.dataset.mgmtGroup===activeGroup));
+      document.querySelectorAll("#managementChildNav > button:not([aria-hidden='true'])").forEach(b=>{
+        const id=b.id||""; const key=id.includes("pkgcat")?"pkgcat":id.includes("reports")?"reports":id.includes("catalog")?"catalog":id.includes("blocked")?"blocked":id.includes("settings")?"settings":id.includes("consult")?"consult":id.includes("tags")?"tags":"logs";
+        b.classList.toggle("hidden",!(MANAGEMENT_GROUPS[activeGroup]||[]).includes(key));
+      });
       const isCatalog = sub === "catalog";
+      const isPkgcat = sub === "pkgcat";
       const isBlocked = sub === "blocked";
       const isSettings = sub === "settings";
+      const isReports = sub === "reports";
       const isConsult = sub === "consult";
       const isTags = sub === "tags";
       const isLogs = sub === "logs";
       document.getElementById("subtab-catalog").classList.toggle("hidden", !isCatalog);
       document.getElementById("subtab-blocked").classList.toggle("hidden", !isBlocked);
       const pkgcatEl = document.getElementById("subtab-pkgcat");
-      if (pkgcatEl) pkgcatEl.classList.toggle("hidden", !isCatalog);
+      if (pkgcatEl) pkgcatEl.classList.toggle("hidden", !isPkgcat);
       const settingsEl = document.getElementById("subtab-settings");
       if (settingsEl) settingsEl.classList.toggle("hidden", !isSettings);
       const consultEl = document.getElementById("subtab-consult");
@@ -3409,13 +3853,17 @@
       const logsBtn = document.getElementById("subtab-logs-btn");
       if (logsBtn) logsBtn.className = "px-3 py-2 rounded-xl text-xs font-bold " + (isLogs ? "subtab-active" : "subtab-inactive") + " whitespace-nowrap shrink-0";
       const reportsEl = document.getElementById("subtab-reports");
-      if (reportsEl) reportsEl.classList.toggle("hidden", !isSettings);
+      if (reportsEl) reportsEl.classList.toggle("hidden", !isReports);
       const catBtn = document.getElementById("subtab-catalog-btn");
       const blkBtn = document.getElementById("subtab-blocked-btn");
       const setBtn = document.getElementById("subtab-settings-btn");
+      const pkgBtn = document.getElementById("subtab-pkgcat-btn");
+      const reportsBtn = document.getElementById("subtab-reports-btn");
       if (catBtn) catBtn.className = `px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 ${isCatalog ? "subtab-active" : "subtab-inactive"}`;
       if (blkBtn) blkBtn.className = `px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 ${isBlocked ? "subtab-active" : "subtab-inactive"}`;
       if (setBtn) setBtn.className = `px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 ${isSettings ? "subtab-active" : "subtab-inactive"}`;
+      if (pkgBtn) pkgBtn.className = `px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 ${isPkgcat ? "subtab-active" : "subtab-inactive"}`;
+      if (reportsBtn) reportsBtn.className = `px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 ${isReports ? "subtab-active" : "subtab-inactive"}`;
       const btnSvc = document.getElementById("btnOpenCatalogServiceModal");
       const btnProd = document.getElementById("btnOpenCatalogProductModal");
       const btnBlk = document.getElementById("btnOpenBlockedModal");
@@ -3425,8 +3873,8 @@
       if (isCatalog) {
         if (typeof renderCatalogAdmin === "function") renderCatalogAdmin();
         else if (typeof renderCatalogTab === "function") renderCatalogTab();
-        if (typeof renderPackageCatalogAdmin === "function") renderPackageCatalogAdmin();
       }
+      if (isPkgcat && typeof renderPackageCatalogAdmin === "function") renderPackageCatalogAdmin();
       if (isSettings) {
         if (typeof fillSettingsForm === "function") fillSettingsForm();
         switchSiteSettingsChild("line");
@@ -3444,6 +3892,16 @@
     }
 
     function fillSettingsForm() { loadSiteSettingsToForm(); }
+
+    document.addEventListener("input", e => {
+      const id=String(e.target && e.target.id || "");
+      if (/^setting(OnlineBooking|Notice|BookingLine|OpenTime|CloseTime|Reminder)/.test(id) || e.target?.closest?.("#consultQuestionEditorList")) markManagementDirty();
+    });
+    document.addEventListener("change", e => {
+      const id=String(e.target && e.target.id || "");
+      if (/^setting(OnlineBooking|Notice|BookingLine|OpenTime|CloseTime|Reminder)/.test(id) || e.target?.closest?.("#consultQuestionEditorList")) markManagementDirty();
+    });
+    window.addEventListener("beforeunload", e => { if(state.managementDirty){e.preventDefault();e.returnValue="";} });
 
     function loadSiteSettingsToForm() {
       const ss = (state.siteSettings) || (state.portalData && state.portalData.siteSettings) || {};
@@ -3544,11 +4002,12 @@
       }));
       const btn = document.getElementById("saveConsultQuestionsBtn");
       try {
-        setButtonBusy(btn, true, bookingId ? "儲存修改中..." : "建立預約中...");
+        setButtonBusy(btn, true, "儲存中...");
         setLoading(true, "儲存諮詢表設定中...");
         const res = await apiPost({ action: "saveConsultationQuestionsAdmin", password: state.adminPassword, payload: { questions } });
         state.consultQuestions = res.questions || questions;
         renderConsultQuestionEditor();
+        clearManagementDirty();
         showToast("諮詢表題目已儲存，客戶端將同步更新");
       } catch (err) {
         showToast(err.message || "儲存失敗", true);
@@ -3586,6 +4045,7 @@
         setLoading(true, "儲存前台設定中...");
         await apiPost({ action: "saveSiteSettingsAdmin", password: state.adminPassword, payload });
         state.siteSettings = payload;
+        clearManagementDirty();
         showToast("前台設定已儲存");
         try { await refreshAdminData(false, true); } catch (_) {}
       } catch (err) {
@@ -3736,33 +4196,28 @@
       const row = document.getElementById("boardStatsRow");
       if (!row) return;
       const activeFilter = state.dayBookingsFilter || "all";
-      const chip = (labelText, count, filterKey, baseCls, activeCls, action = "filter") => {
-        const on = activeFilter === filterKey;
-        const isDisplayOnly = action === "none";
-        const disabled = !isDisplayOnly && action === "jump" && count === 0;
-        const click = action === "jump"
-          ? `jumpToDayBookings('${filterKey}', ${count})`
-          : `state.dayBookingsFilter='${filterKey}'; renderBoardStats(); renderDayBookings();`;
-        const tag = isDisplayOnly ? "div" : "button";
-        const clickAttr = isDisplayOnly ? "aria-disabled=\"true\"" : `type=\"button\" ${disabled ? "disabled" : ""} onclick=\"${click}\"`;
-        return `
-        <${tag} ${clickAttr}
-          class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-left transition ${on && !isDisplayOnly ? activeCls : baseCls} ${isDisplayOnly ? "cursor-default" : (disabled ? "opacity-50 cursor-not-allowed" : "")}">
-          <span class="text-[11px] font-extrabold leading-none">${labelText}</span>
-          <span class="min-w-[1.25rem] text-right text-sm font-extrabold tabular-nums leading-none">${count}</span>
-        </${tag}>`;
+      const summaryCaption = document.getElementById("boardSummaryCaption");
+      if (summaryCaption) summaryCaption.textContent = dateStr === formatTodayStr() ? "今天的待辦與預約進度" : `${dateStr} 當日進度（日期已切換）`;
+      const chip = (labelText, count, action, baseCls) => {
+        const isPending = action === "pending";
+        const isDone = action === "done";
+        const disabled = count === 0;
+        const click = isPending ? "openReminderModal('pending')" : isDone ? "state.dayBookingsFilter='done'; renderDayBookings()" : action === "all" ? "state.dayBookingsFilter='all'; renderDayBookings()" : "state.dayBookingsFilter='settle'; renderDayBookings()";
+        return `<button type="button" ${disabled ? "disabled" : ""} onclick="${click}" class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-left transition ${baseCls} ${disabled ? "opacity-50 cursor-not-allowed" : "hover:-translate-y-px"}"><span class="text-[11px] font-extrabold leading-tight">${labelText}</span><span class="min-w-[1.35rem] text-right text-base font-extrabold tabular-nums leading-none">${count}</span></button>`;
       };
-      row.className = "grid grid-cols-2 gap-1.5 sm:grid-cols-2";
+      row.className = "grid grid-cols-2 gap-1.5 sm:grid-cols-4";
       row.innerHTML = [
-        chip("尚未報到", notArrived, "settle",
-          "bg-[#fffaf5] border-[#f0e0d0] text-[#8a5a3a] hover:bg-[#fff3e8]",
-          "bg-[#8c5e43] border-[#8c5e43] text-white shadow-sm", "jump"),
-        chip("已完成", done, "done",
-          "bg-[#f7f5f2] border-[#ebe6e0] text-[#6b635b]",
-          "bg-[#f7f5f2] border-[#ebe6e0] text-[#6b635b]", "none")
+        chip("📅 預約總數", listCountApproved(dateStr), "all", "bg-[#fffaf5] border-[#f0e0d0] text-[#6a4f3f]"),
+        chip("🟣 待審核", dayPending, "pending", "bg-violet-50 border-violet-200 text-violet-800"),
+        chip("🟠 待結算", notArrived, "settle", "bg-amber-50 border-amber-200 text-amber-900"),
+        chip("🟢 已完成", done, "done", "bg-emerald-50 border-emerald-200 text-emerald-800")
       ].join("");
       const pendingBadge = document.getElementById("pendingCountBadge");
       if (pendingBadge) pendingBadge.textContent = String(pending);
+    }
+
+    function listCountApproved(dateStr) {
+      return (state.bookings || []).filter(b => String(b.date || "").trim() === String(dateStr || "") && isApprovedCalendarStatus(b.status)).length;
     }
 
     function jumpToDayBookings(filterKey, count) {
@@ -4413,14 +4868,18 @@
         const isPendingSettle = b.status === "尚未到來" || b.status === "已報到";
         const soon = isSoonBooking(b);
         const lineClean = cust ? sanitizeLineDisplayName(cust.lineDisplayName) : "";
-        const statusLabel = b.status === "尚未到來" ? "尚未報到" : (b.status === "已報到" ? "尚未報到" : (b.status || ""));
-        const statusColor =
-          isCompleted ? "bg-stone-200/90 text-stone-600" :
-          b.status === "改期申請中" ? "bg-sky-100 text-sky-800" :
-          b.status === "取消申請中" ? "bg-rose-100 text-rose-800" :
-          soon ? "bg-emerald-100 text-emerald-800" :
-          isPendingSettle ? "bg-amber-100 text-amber-900" :
-          "bg-[#f1e7dd] text-[#6a4f3f]";
+        const statusLabel = b.status === "尚未到來" ? "尚未報到" : (b.status || "");
+        const statusMeta = {
+          "待審核": ["⏳", "bg-violet-100 text-violet-800"],
+          "尚未到來": ["📅", soon ? "bg-emerald-100 text-emerald-800" : "bg-sky-100 text-sky-800"],
+          "已報到": ["📍", "bg-orange-100 text-orange-800"],
+          "已完成": ["✓", "bg-emerald-100 text-emerald-800"],
+          "取消": ["✕", "bg-stone-200 text-stone-600"], "已取消": ["✕", "bg-stone-200 text-stone-600"],
+          "改期申請中": ["↻", "bg-amber-100 text-amber-900"],
+          "取消申請中": ["⚠", "bg-rose-100 text-rose-800"]
+        };
+        const [statusIcon, statusColor] = statusMeta[b.status] || ["•", "bg-[#f1e7dd] text-[#6a4f3f]"];
+        const nextStepLabel = isPendingSettle ? "完成結算" : isCompleted ? "查看結算" : "編輯預約";
         const tagsHtml = cust ? renderCustomerTagsHtml(cust.tags, "sm") : "";
         const typeBadge = `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${colorStyle.pillClass}">${esc(colorStyle.typeLabel || "其他")}</span>`;
         const displayService = getBookingServiceDisplayText(b);
@@ -4449,7 +4908,7 @@
                       <span class="text-base font-extrabold text-[#2f2622] tabular-nums leading-none">${esc(b.startTime)}</span>
                       <span class="text-[11px] font-bold text-[#a08b7a] tabular-nums">– ${esc(b.endTime || "")}</span>
                       ${soon ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-600 text-white">即將到</span>` : ""}
-                      <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${statusColor}">${esc(statusLabel)}</span>
+                      <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${statusColor}"><span aria-hidden="true">${statusIcon}</span>${esc(statusLabel)}</span>
                     </div>
                     <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
                       <span class="text-sm font-extrabold text-[#8c5e43] leading-none">${esc(b.customerName)}</span>
@@ -4475,7 +4934,7 @@
                   <div class="flex items-center gap-1.5 shrink-0">
                     ${isPendingSettle ? `
                       <button type="button" onclick="openSettleModal('${escJs(b.id)}')"
-                        class="h-8 px-3 rounded-full text-[11px] font-extrabold btn-primary shadow-sm">結算</button>
+                        class="h-9 px-3.5 rounded-full text-[11px] font-extrabold btn-primary shadow-sm" aria-label="${nextStepLabel}，預約 ${esc(b.customerName)}">${nextStepLabel}</button>
                     ` : ""}
                     <button type="button" onclick="openBookingModalById('${escJs(b.id)}')"
                       class="h-8 px-2.5 rounded-full text-[11px] font-bold bg-white border border-[#e0d2c3] text-[#6a5344] hover:bg-[#f7f1ea]">編輯</button>
@@ -7157,6 +7616,16 @@
       finally { delete state.customerActivityLoading[key]; }
     }
 
+    function memberTransactionTone(type) {
+      const t=String(type||"");
+      if (/退款|退儲值|轉出/.test(t)) return "member-tx-refund";
+      if (/儲值入帳|轉入/.test(t)) return "member-tx-credit";
+      if (/消費扣儲值|儲值扣抵/.test(t)) return "member-tx-spend";
+      if (/套票/.test(t)) return "member-tx-package";
+      if (/服務收款|消費/.test(t)) return "member-tx-service";
+      return "member-tx-neutral";
+    }
+
     function openCustomerDetailModal(customerId, activityReady) {
       const cust = state.customers.find(c => String(c.id) === String(customerId));
       if (!cust) return;
@@ -7211,25 +7680,22 @@
           </div>
           ${riskBadgesHtml ? `<div class="flex flex-wrap gap-1.5 mt-2">${riskBadgesHtml}</div>` : ""}
           ${cust.privateNote ? `<p class="text-[11px] text-[#9c5733] mt-1.5 font-semibold leading-snug">📌 ${esc(cust.privateNote)}</p>` : ""}
+          <div class="member-sticky-actions">
+            <button type="button" onclick="closeCustomerDetailModal(); openBookingModal(state.selectedDate || formatTodayStr(), '${escJs(cust.id)}')" class="member-action-primary">📅 預約</button>
+            <button type="button" onclick="openTopUpModal('${escJs(cust.id)}', 'topup')" class="member-action-secondary">💰 儲值</button>
+            <button type="button" onclick="openPackageModal('${escJs(cust.id)}', '${escJs(cust.name)}')" class="member-action-secondary">🎫 套票</button>
+            <button type="button" onclick="closeCustomerDetailModal(); switchAdminTab('coupons'); openIssueCouponModal('${escJs(cust.id)}');" class="member-action-secondary">🎟️ 發券</button>
+            <button type="button" onclick="openTopUpModal('${escJs(cust.id)}', 'refund')" class="member-action-warning">退儲值</button>
+            <button type="button" onclick="openTopUpModal('${escJs(cust.id)}', 'transfer')" class="member-action-secondary">轉移</button>
+          </div>
         </div>
 
         <div id="customerDetailBody">
-        <div class="grid grid-cols-2 gap-2 text-xs">
-          <button type="button" onclick="closeCustomerDetailModal(); openBookingModal(state.selectedDate || formatTodayStr(), '${escJs(cust.id)}')" class="py-2.5 rounded-xl btn-primary font-extrabold shadow">📅 幫她預約</button>
-          <button type="button" onclick="openTopUpModal('${escJs(cust.id)}', 'topup')" class="py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold shadow">💰 幫客人儲值</button>
-          <button type="button" onclick="openPackageModal('${escJs(cust.id)}', '${escJs(cust.name)}')" class="py-2 rounded-xl bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold">🎫 新增套票</button>
-          <button type="button" onclick="closeCustomerDetailModal(); switchAdminTab('coupons'); openIssueCouponModal('${escJs(cust.id)}');" class="py-2 rounded-xl bg-[#f3ece5] text-[#6a4f3f] font-bold">🎟️ 發放優惠券</button>
-        </div>
-        <div class="mt-2 flex flex-wrap gap-1.5 text-[11px]">
-          <button type="button" onclick="openTopUpModal('${escJs(cust.id)}', 'refund')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold">退儲值</button>
-          <button type="button" onclick="openTopUpModal('${escJs(cust.id)}', 'transfer')" class="px-2.5 py-1.5 rounded-lg bg-sky-50 text-sky-800 border border-sky-200 font-bold">轉移儲值</button>
-        </div>
-
-        <div class="detail-tab-bar" role="tablist" aria-label="會員詳情分頁">
+        <div class="detail-tab-bar" role="tablist" aria-label="會員詳情四個區塊">
           <button type="button" class="detail-tab active" data-detail-tab="overview" onclick="switchCustomerDetailMainTab('overview')">會員摘要</button>
-          <button type="button" class="detail-tab" data-detail-tab="coupons" onclick="switchCustomerDetailMainTab('coupons')">優惠券（${custCoupons.length}）</button>
-          <button type="button" class="detail-tab" data-detail-tab="history" onclick="switchCustomerDetailMainTab('history')">預約紀錄（${custBookings.length}）</button>
-          <button type="button" class="detail-tab" data-detail-tab="tx" onclick="switchCustomerDetailMainTab('tx')">儲值明細（${custTx.length}）</button>
+          <button type="button" class="detail-tab" data-detail-tab="coupons" onclick="switchCustomerDetailMainTab('coupons')">優惠與套票（${custCoupons.length+custPkgs.length}）</button>
+          <button type="button" class="detail-tab" data-detail-tab="history" onclick="switchCustomerDetailMainTab('history')">預約（${custBookings.length}）</button>
+          <button type="button" class="detail-tab" data-detail-tab="tx" onclick="switchCustomerDetailMainTab('tx')">儲值／交易（${custTx.length}）</button>
         </div>
         <div id="cdOverviewContent">
         <!-- 即將到來預約 -->
@@ -7421,6 +7887,10 @@
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${cp.status === "可使用" ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-700"}">${esc(cp.status)}</span>
               </div>
             `).join("")}
+            <div class="mt-3 pt-3 border-t border-[#efe5da]">
+              <div class="mb-2 text-[11px] font-extrabold text-indigo-900">🎫 套票／堂數（${custPkgs.length}）</div>
+              ${custPkgs.length ? custPkgs.map(p=>{const rem=safeNumber(p.remainingSessions,0);const expired=!!(rem>0&&p.expiresDate&&String(p.expiresDate)<formatTodayStr());const st=rem<=0?"已用完":expired?"已逾期":"可使用";return `<div class="flex items-center justify-between gap-2 rounded-xl bg-indigo-50/70 border border-indigo-100 px-3 py-2 mb-1.5"><span class="min-w-0"><strong class="text-[#33241d]">${esc(p.name)}</strong><span class="ml-1 text-[10px] text-indigo-800">剩 ${rem}/${safeNumber(p.totalSessions,3)} 堂 · ${st}</span></span><span class="text-[10px] text-[#7c6557] shrink-0">${p.expiresDate?`到期 ${esc(p.expiresDate)}`:"無期限"}</span></div>`;}).join("") : `<div class="text-[11px] text-[#8b7365]">尚無套票紀錄</div>`}
+            </div>
           </div>
 
           <div id="cdPanelHistory" class="space-y-2 text-xs hidden">
@@ -7440,10 +7910,10 @@
             ${custTx.length === 0 ? `<div class="empty-state">尚無儲值異動</div>` : custTx.map(t => `
               <article class="member-ledger-item">
                 <div class="member-ledger-main">
-                  <div class="member-ledger-title">${esc(t.type === "套票售出" ? "套票" : t.type || "儲值異動")}</div>
+                  <div class="member-ledger-title"><span class="member-tx-type ${memberTransactionTone(t.type)}">${esc(t.type === "套票售出" ? "套票" : t.type || "儲值異動")}</span></div>
                   <div class="member-ledger-note">${esc(t.time || "時間未記錄")}${t.note ? ` · ${esc(t.note)}` : ""}</div>
                 </div>
-                <div class="member-ledger-delta ${safeNumber(t.pointsChange, 0) >= 0 ? "text-emerald-700" : "text-[#b42318]"}">${safeNumber(t.pointsChange, 0) > 0 ? "+" : ""}${safeNumber(t.pointsChange, 0).toLocaleString()}</div>
+                <div class="member-ledger-delta ${safeNumber(t.pointsChange, 0) >= 0 ? "text-emerald-700" : "text-[#b42318]"}">${safeNumber(t.pointsChange, 0) >= 0 ? "+" : "−"}$${Math.abs(safeNumber(t.pointsChange, 0)).toLocaleString()}</div>
                 <div class="member-ledger-balance">異動後餘額 <strong class="text-[#33241d]">$${safeNumber(t.balanceAfter, 0).toLocaleString()}</strong></div>
               </article>
             `).join("")}
@@ -7869,11 +8339,19 @@
     function renderCouponsTab() {
       const visibleList = getVisibleCoupons();
       const todayStr = formatTodayStr();
+      const soonDate = new Date(); soonDate.setDate(soonDate.getDate()+30);
+      const soonStr = `${soonDate.getFullYear()}-${String(soonDate.getMonth()+1).padStart(2,"0")}-${String(soonDate.getDate()).padStart(2,"0")}`;
       const availCount = visibleList.filter(c => c.status === "可使用" && (!c.expiresDate || c.expiresDate >= todayStr)).length;
       const usedCount = visibleList.filter(c => c.status === "已使用").length;
+      const expiringCount = visibleList.filter(c => c.status === "可使用" && c.expiresDate && c.expiresDate >= todayStr && c.expiresDate <= soonStr).length;
+      const expiredCount = visibleList.filter(c => c.status === "可使用" && c.expiresDate && c.expiresDate < todayStr).length;
+      const voidCount = visibleList.filter(c => c.status === "已作廢").length;
       document.getElementById("cpStatAvail").textContent = `${availCount} 張`;
       document.getElementById("cpStatUsed").textContent = `${usedCount} 張`;
       document.getElementById("cpStatTotal").textContent = `${visibleList.length} 張`;
+      document.getElementById("cpStatExpiring").textContent = `${expiringCount} 張`;
+      document.getElementById("cpStatExpired").textContent = `${expiredCount} 張`;
+      document.getElementById("cpStatVoid").textContent = `${voidCount} 張`;
 
       renderCouponRulesSection();
 
@@ -7882,7 +8360,8 @@
 
       const list = visibleList.filter(cp => {
         const isExpired = cp.status === "可使用" && cp.expiresDate && cp.expiresDate < todayStr;
-        const effectiveStatus = isExpired ? "已過期" : cp.status;
+        const isExpiring = cp.status === "可使用" && cp.expiresDate && cp.expiresDate >= todayStr && cp.expiresDate <= soonStr;
+        const effectiveStatus = isExpired ? "已過期" : isExpiring ? "即將到期" : cp.status;
         if (stFilter !== "all" && effectiveStatus !== stFilter) return false;
         if (q && !`${cp.customerName} ${cp.title} ${cp.type}`.toLowerCase().includes(q)) return false;
         return true;
@@ -7896,12 +8375,14 @@
 
       container.innerHTML = list.map(cp => {
         const isExpired = cp.status === "可使用" && cp.expiresDate && cp.expiresDate < todayStr;
+        const isExpiring = cp.status === "可使用" && cp.expiresDate && cp.expiresDate >= todayStr && cp.expiresDate <= soonStr;
         const badgeCls =
           cp.status === "已使用" ? "bg-blue-100 text-blue-800" :
           cp.status === "已作廢" ? "bg-stone-200 text-stone-600" :
+          isExpiring ? "bg-amber-100 text-amber-800" :
           isExpired ? "bg-amber-100 text-amber-800" :
           "bg-emerald-100 text-emerald-800";
-        const badgeText = isExpired ? "已過期" : cp.status;
+        const badgeText = isExpired ? "已過期" : isExpiring ? "即將到期" : cp.status;
 
         return `
           <div class="p-3.5 rounded-2xl bg-[#fcfaf8] border border-[#eee3d8] text-xs space-y-2">
@@ -8037,7 +8518,7 @@
       document.getElementById("ic_discountAmount").value = 100;
       document.getElementById("ic_validityMonths").value = 6;
       document.getElementById("ic_note").value = "";
-      document.getElementById("ic_allCountBanner").textContent = `將批次發放給目前所有會員（${state.customers.length} 位）`;
+      document.getElementById("ic_allCountBanner").innerHTML = `即將發放給 ${state.customers.length} 位會員 · 預計新增 ${state.customers.length} 張優惠券<br><span class="font-semibold text-[11px]">請再次確認影響範圍；發放後不會自動刪除已送出的優惠券。</span>`;
 
       filterCouponCustomerSelect(prefillCustomerId);
       toggleCouponTargetMode();
@@ -8045,6 +8526,22 @@
         applyCouponTypePreset();
       }
       document.getElementById("issueCouponModal").classList.remove("hidden");
+      updateIssueCouponPreview();
+    }
+
+    function updateIssueCouponPreview() {
+      const mode = document.getElementById("ic_targetMode")?.value || "single";
+      const sel = document.getElementById("ic_customerId");
+      const selected = sel && sel.options[sel.selectedIndex];
+      const title = document.getElementById("ic_title")?.value.trim() || "優惠券名稱";
+      const amount = Math.max(0, safeNumber(document.getElementById("ic_discountAmount")?.value, 0));
+      const months = Math.max(1, Math.min(36, safeNumber(document.getElementById("ic_validityMonths")?.value, 6)));
+      const exp = new Date(); exp.setHours(0,0,0,0); exp.setMonth(exp.getMonth() + months);
+      const dateText = `${exp.getFullYear()}/${String(exp.getMonth()+1).padStart(2,"0")}/${String(exp.getDate()).padStart(2,"0")}`;
+      const target = mode === "all" ? `全體會員 · ${state.customers.length} 位` : (selected?.textContent || "請選擇會員");
+      const set = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
+      set("ic_previewTitle", title); set("ic_previewDiscount", `折抵 $${amount.toLocaleString()}`);
+      set("ic_previewExpiry", `有效至 ${dateText}`); set("ic_previewTarget", target);
     }
 
     function closeIssueCouponModal() {
@@ -8070,6 +8567,8 @@
       if (q && list.length === 1) {
         sel.value = list[0].id;
       }
+      if (sel && !sel._previewBound) { sel._previewBound = true; sel.addEventListener("change", updateIssueCouponPreview); }
+      updateIssueCouponPreview();
     }
 
     function toggleCouponTargetMode() {
@@ -8080,8 +8579,11 @@
       const modePill = document.getElementById("ic_modePill");
       if (modePill) modePill.textContent = isAll ? "全體會員" : "單一會員";
       document.getElementById("ic_submitBtn").textContent = isAll
-        ? `確認發放給全體會員（${state.customers.length} 位）`
+        ? `確認發放給 ${state.customers.length} 位會員`
         : "確認發放優惠券";
+      const banner = document.getElementById("ic_allCountBanner");
+      if (banner) banner.innerHTML = `即將發放給 ${state.customers.length} 位會員 · 預計新增 ${state.customers.length} 張優惠券<br><span class="font-semibold text-[11px]">請再次確認影響範圍；發放後不會自動刪除已送出的優惠券。</span>`;
+      updateIssueCouponPreview();
     }
 
     function applyCouponTypePreset() {
@@ -8150,34 +8652,73 @@
       const a = state.analytics || {};
       const month = a.month || {};
       const year = a.year || {};
-      const rows = Array.isArray(year.monthlyBreakdown) ? year.monthlyBreakdown : [];
+      const rows = Array.isArray(year.monthlyBreakdown) ? year.monthlyBreakdown.slice() : [];
       const money = n => "$" + safeNumber(n, 0).toLocaleString();
-      const period = month.ym || `${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}`;
+      const signed = n => `${safeNumber(n,0) < 0 ? "−" : "+"}${money(Math.abs(safeNumber(n,0)))}`;
+      const currentYm = month.ym || `${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}`;
+      const mode = state.dashboardRange || "month";
+      const yearNum = Number(currentYm.slice(0,4)), monthNum = Number(currentYm.slice(5,7));
+      const monthNumKey = n => `${yearNum}-${String(n).padStart(2,"0")}`;
+      let chosen = [];
+      if (mode === "month") chosen = rows.filter(r => String(r.ym || "") === currentYm);
+      else if (mode === "lastMonth") {
+        let y=yearNum, m=monthNum-1; if(m<1){y--;m=12;}
+        chosen = rows.filter(r => String(r.ym || "") === `${y}-${String(m).padStart(2,"0")}`);
+      } else if (mode === "quarter") {
+        const qStart = Math.floor((monthNum-1)/3)*3+1;
+        chosen = rows.filter(r => String(r.ym || "") >= monthNumKey(qStart) && String(r.ym || "") <= currentYm);
+      } else chosen = rows.filter(r => String(r.ym || "").startsWith(String(year.year || yearNum)) && String(r.ym || "") <= currentYm);
+      const sumKey = key => chosen.reduce((n,r)=>n+safeNumber(r[key],0),0);
+      const periodIncome = mode === "month" ? safeNumber(month.income,0) : sumKey("income");
+      const periodExpense = mode === "month" ? safeNumber(month.expense,0) : sumKey("expense");
+      const periodNet = periodIncome-periodExpense;
+      const periodVisits = mode === "month" ? safeNumber(month.totalVisits,0) : sumKey("visits");
+      const periodService = mode === "month" ? safeNumber(month.serviceRevenue,0) : sumKey("serviceRevenue");
+      const periodPackage = mode === "month" ? safeNumber(month.packageSales,0) : sumKey("packageSales");
+      const periodTopup = mode === "month" ? safeNumber(month.cashTopUp,0) : sumKey("cashTopUp");
+      const periodLabel = { month:"本月", lastMonth:"上月", quarter:"本季至今", year:"今年至今" }[mode] || "本月";
       const label = document.getElementById("dashboardPeriodLabel");
-      if (label) label.textContent = `目前摘要：${period} · 年度 ${year.year || period.slice(0,4)} · 資料會隨後台同步更新`;
+      if (label) label.textContent = `${periodLabel} · ${currentYm} · 年度 ${year.year || currentYm.slice(0,4)} · 資料會隨後台同步更新`;
+      const quick = document.getElementById("dashboardQuickPeriods");
+      if (quick) quick.innerHTML = [["month","本月"],["lastMonth","上月"],["quarter","本季"],["year","今年"]].map(([k,v])=>`<button type="button" onclick="state.dashboardRange='${k}';renderDashboardTab()" class="dashboard-period-btn ${mode===k?"active":""}" aria-pressed="${mode===k}">${v}</button>`).join("");
       const kpi = document.getElementById("dashboardKpiGrid");
-      const net = safeNumber(month.net, 0);
       if (kpi) kpi.innerHTML = [
-        ["本月實收", money(month.income), "bg-[#fff3ef] border-[#efd8d0]", "text-[#956767]"],
-        ["本月結餘", (net < 0 ? "-" : "") + money(Math.abs(net)), net >= 0 ? "bg-emerald-50 border-emerald-100" : "bg-rose-50 border-rose-100", net >= 0 ? "text-emerald-800" : "text-rose-800"],
-        ["完成來客", `${safeNumber(month.totalVisits,0).toLocaleString()} 人次`, "bg-[#f7f1ec] border-[#eadfd7]", "text-[#594747]"],
-        ["儲值餘額", money(a.totalStoredBalance), "bg-[#f8f1ea] border-[#ead9c8]", "text-[#956767]"]
+        [`${periodLabel}現金實收`, money(periodIncome), "bg-[#fff3ef] border-[#efd8d0]", "text-[#956767]"],
+        [`${periodLabel}現金淨額`, signed(periodNet), periodNet>=0?"bg-emerald-50 border-emerald-100":"bg-rose-50 border-rose-100", periodNet>=0?"text-emerald-800":"text-rose-800"],
+        [`${periodLabel}完成人次`, `${periodVisits.toLocaleString()} 人次`, "bg-[#f7f1ec] border-[#eadfd7]", "text-[#594747]"],
+        ["會員儲值餘額", money(a.totalStoredBalance), "bg-[#f8f1ea] border-[#ead9c8]", "text-[#956767]"]
       ].map(x => `<div class="dashboard-kpi glass-card rounded-2xl p-3.5 ${x[2]}"><div class="text-[11px] font-bold text-[#8d7971]">${x[0]}</div><div class="mt-2 text-xl sm:text-2xl font-extrabold tabular-nums ${x[3]}">${x[1]}</div></div>`).join("");
-      const max = Math.max(1, ...rows.flatMap(r => [safeNumber(r.income,0), safeNumber(r.expense,0)]));
+      const insight = document.getElementById("dashboardInsight");
+      if (insight) {
+        const prev = rows.find(r=>String(r.ym||"")===`${yearNum}-${String(monthNum-1||12).padStart(2,"0")}`);
+        const delta = prev && mode === "month" ? safeNumber(month.income,0)-safeNumber(prev.income,0) : null;
+        const ratio = safeNumber(month.income,0)>0 ? Math.round(safeNumber(month.cashTopUp,0)/safeNumber(month.income,0)*100) : 0;
+        const txt = mode === "month" ? (delta===null ? `本月現金收入 ${money(periodIncome)}、支出 ${money(periodExpense)}，${periodNet>=0?"目前淨額為正":"本月淨額為負，建議檢視支出"}。儲值入帳占現金收入約 ${ratio}%。` : `本月收入較上月${delta>=0?"增加":"減少"} ${money(Math.abs(delta))}；支出 ${money(periodExpense)}，${periodNet>=0?"目前淨額為正":"本月淨額為負，建議檢視支出"}。儲值入帳約占現金收入 ${ratio}%。`) : `${periodLabel}收入 ${money(periodIncome)}、支出 ${money(periodExpense)}、淨額 ${signed(periodNet)}。收入／支出以現金帳務口徑統計，儲值扣抵不視為現金收入。`;
+        insight.innerHTML = `<div class="dashboard-insight-mark">✦</div><div><div class="text-[10px] font-extrabold tracking-wide text-[#956767]">資料解讀</div><p class="mt-0.5 text-xs leading-relaxed text-[#594747]">${esc(txt)}</p></div>`;
+      }
+      const chartRows = rows;
+      const max = Math.max(1, ...chartRows.flatMap(r => [safeNumber(r.income,0), safeNumber(r.expense,0)]));
       const chart = document.getElementById("dashboardMonthlyChart");
       const labels = document.getElementById("dashboardMonthLabels");
       if (chart) chart.innerHTML = Array.from({length:12}, (_,i) => {
-        const r = rows.find(x => String(x.ym || "").endsWith(String(i+1).padStart(2,"0"))) || {};
+        const r = chartRows.find(x => String(x.ym || "").endsWith(String(i+1).padStart(2,"0"))) || {};
         const inc = safeNumber(r.income,0), exp = safeNumber(r.expense,0);
-        return `<button type="button" title="${esc(r.ym || (year.year+"-"+String(i+1).padStart(2,"0")))}｜收入 ${money(inc)}｜支出 ${money(exp)}" onclick="selectMonthFromYearAnalysis('${escJs(r.ym || "") || ""}')" class="dashboard-bar-group"><span class="dashboard-bar income" style="height:${Math.max(2,inc/max*100)}%"></span><span class="dashboard-bar expense" style="height:${Math.max(2,exp/max*100)}%"></span></button>`;
+        return `<button type="button" title="${esc(r.ym || (year.year+"-"+String(i+1).padStart(2,"0")))}｜收入 ${money(inc)}｜支出 ${money(exp)}" onclick="selectMonthFromYearAnalysis('${escJs(r.ym || "")}')" class="dashboard-bar-group"><span class="dashboard-bar income" style="height:${Math.max(2,inc/max*100)}%"></span><span class="dashboard-bar expense" style="height:${Math.max(2,exp/max*100)}%"></span></button>`;
       }).join("");
       if (labels) labels.innerHTML = Array.from({length:12}, (_,i) => `<span>${i+1}月</span>`).join("");
       const summary = document.getElementById("dashboardSummaryList");
-      if (summary) summary.innerHTML = [
-        ["服務產值", money(month.serviceRevenue)], ["套票銷售", money(month.packageSales)], ["儲值入帳", money(month.cashTopUp)], ["本月支出", money(month.expense)], ["平均客單", money(month.avgOrderValue)], ["不重複客戶", `${safeNumber(month.uniqueCustomers,0)} 位`]
-      ].map(x => `<div class="flex items-center justify-between gap-2 border-b border-[#f0e5da] pb-2"><span class="text-[11px] text-[#8d7971]">${x[0]}</span><strong class="text-sm text-[#594747] tabular-nums">${x[1]}</strong></div>`).join("");
+      if (summary) summary.innerHTML = `<div class="dashboard-breakdown-group"><div class="dashboard-breakdown-title">收入與儲值分流</div>${[["服務實收",periodService],["套票收入",periodPackage],["儲值入帳",periodTopup]].map(([k,v])=>`<div class="flex items-center justify-between gap-2 border-b border-[#f0e5da] py-2"><span class="text-[11px] text-[#8d7971]">${k}</span><strong class="text-sm text-[#594747] tabular-nums">${money(v)}</strong></div>`).join("")}<p class="mt-2 text-[10px] leading-relaxed text-[#8d7971]">儲值入帳先列為會員負債／預收款，不等同服務實收；儲值扣抵亦不重複列作現金收入。</p></div><div class="dashboard-breakdown-group"><div class="dashboard-breakdown-title">營運指標</div>${[["支出",periodExpense],["淨額",periodNet],["平均客單",mode==="month"?safeNumber(month.avgOrderValue,0):0]].map(([k,v])=>`<div class="flex items-center justify-between gap-2 border-b border-[#f0e5da] py-2"><span class="text-[11px] text-[#8d7971]">${k}</span><strong class="text-sm ${k==="淨額"&&v<0?"text-rose-700":"text-[#594747]"} tabular-nums">${k==="淨額"?signed(v):money(v)}</strong></div>`).join("")}<div class="flex items-center justify-between gap-2 py-2"><span class="text-[11px] text-[#8d7971]">不重複客戶</span><strong class="text-sm text-[#594747]">${mode==="month"?safeNumber(month.uniqueCustomers,0):chosen.reduce((n,r)=>n+safeNumber(r.uniqueCustomers,0),0)} 位</strong></div></div>`;
       const table = document.getElementById("dashboardMonthlyTable");
-      if (table) table.innerHTML = `<table class="w-full min-w-[620px] text-xs"><thead class="bg-[#f8f1ea] text-[#6f5b53]"><tr><th class="px-3 py-2 text-left">月份</th><th class="px-3 py-2 text-right">來客</th><th class="px-3 py-2 text-right">服務產值</th><th class="px-3 py-2 text-right">收入</th><th class="px-3 py-2 text-right">支出</th><th class="px-3 py-2 text-right">淨額</th></tr></thead><tbody>${rows.map(r => { const n=safeNumber(r.net,0); return `<tr class="border-t border-[#f1e7dc] hover:bg-[#fff8f5]"><td class="px-3 py-2 font-extrabold">${esc(r.monthLabel || r.ym || "—")}</td><td class="px-3 py-2 text-right tabular-nums">${safeNumber(r.visits,0)}（${safeNumber(r.uniqueCustomers,0)}客）</td><td class="px-3 py-2 text-right tabular-nums">${money(r.serviceRevenue)}</td><td class="px-3 py-2 text-right font-bold text-[#956767] tabular-nums">${money(r.income)}</td><td class="px-3 py-2 text-right tabular-nums">${money(r.expense)}</td><td class="px-3 py-2 text-right font-extrabold ${n>=0?"text-emerald-700":"text-rose-700"} tabular-nums">${n<0?"-":""}${money(Math.abs(n))}</td></tr>`; }).join("") || `<tr><td colspan="6" class="px-3 py-8 text-center text-[#8d7971]">尚無年度統計資料</td></tr>`}</tbody></table>`;
+      const sortSel=document.getElementById("dashboardMonthlySort");
+      const sort=state.dashboardMonthlySort||"date-desc"; if(sortSel) sortSel.value=sort;
+      const sorted=rows.slice().sort((x,y)=>{
+        const map={"income-desc":(a,b)=>safeNumber(b.income,0)-safeNumber(a.income,0),"expense-desc":(a,b)=>safeNumber(b.expense,0)-safeNumber(a.expense,0),"net-desc":(a,b)=>safeNumber(b.net,0)-safeNumber(a.net,0),"visits-desc":(a,b)=>safeNumber(b.visits,0)-safeNumber(a.visits,0),"date-asc":(a,b)=>String(a.ym||"").localeCompare(String(b.ym||"")),"date-desc":(a,b)=>String(b.ym||"").localeCompare(String(a.ym||""))}; return (map[sort]||map["date-desc"])(x,y);
+      });
+      if (table) {
+        const cardRows=sorted.map(r=>{const n=safeNumber(r.net,0);return `<article class="dashboard-month-card ${n<0?"negative":""}"><div class="flex items-center justify-between gap-2"><strong>${esc(r.monthLabel||r.ym||"—")}</strong><span class="dashboard-month-status ${n<0?"negative":"positive"}">${n<0?"⚠ 淨額為負":"✓ 淨額為正"}</span></div><div class="grid grid-cols-2 gap-x-3 gap-y-1 mt-2 text-[11px]"><span>來客　<b>${safeNumber(r.visits,0)}（${safeNumber(r.uniqueCustomers,0)}客）</b></span><span>服務產值　<b>${money(r.serviceRevenue)}</b></span><span>收入　<b class="text-emerald-800">${signed(r.income)}</b></span><span>支出　<b class="text-rose-800">${signed(-Math.abs(safeNumber(r.expense,0)))}</b></span><span class="col-span-2">淨額　<b class="${n<0?"text-rose-800":"text-emerald-800"}">${signed(n)}</b></span></div></article>`;}).join("");
+        const desktop=`<div class="dashboard-desktop-table"><table class="w-full min-w-[620px] text-xs"><thead class="bg-[#f8f1ea] text-[#6f5b53]"><tr><th class="px-3 py-2 text-left">月份</th><th class="px-3 py-2 text-right">來客</th><th class="px-3 py-2 text-right">服務產值</th><th class="px-3 py-2 text-right">收入</th><th class="px-3 py-2 text-right">支出</th><th class="px-3 py-2 text-right">淨額／狀態</th></tr></thead><tbody>${sorted.map(r=>{const n=safeNumber(r.net,0);return `<tr class="border-t border-[#f1e7dc] ${n<0?"dashboard-negative-row":"hover:bg-[#fff8f5]"}"><td class="px-3 py-2 font-extrabold">${esc(r.monthLabel||r.ym||"—")}</td><td class="px-3 py-2 text-right tabular-nums">${safeNumber(r.visits,0)}（${safeNumber(r.uniqueCustomers,0)}客）</td><td class="px-3 py-2 text-right tabular-nums">${money(r.serviceRevenue)}</td><td class="px-3 py-2 text-right font-bold text-emerald-800 tabular-nums">${signed(r.income)}</td><td class="px-3 py-2 text-right text-rose-800 tabular-nums">${signed(-Math.abs(safeNumber(r.expense,0)))}</td><td class="px-3 py-2 text-right font-extrabold ${n<0?"text-rose-800":"text-emerald-800"} tabular-nums">${signed(n)} <span class="text-[9px]">${n<0?"負淨額":"正淨額"}</span></td></tr>`;}).join("")||`<tr><td colspan="6" class="px-3 py-8 text-center text-[#8d7971]">尚無年度統計資料</td></tr>`}</tbody></table></div>`;
+        table.innerHTML=`${desktop}<div class="dashboard-mobile-cards">${cardRows||`<div class="empty-state">尚無年度統計資料</div>`}</div>`;
+      }
       const ver = document.getElementById("dashboardDataVersion"); if (ver) ver.textContent = state.dataVersion ? `資料版本 ${state.dataVersion}` : "";
     }
 
@@ -8229,8 +8770,10 @@
     }
 
     function getFinanceLedgerFilters(tab) {
-      const suffix = { income: "Income", expense: "Expense", topup: "Topup", packages: "Packages" }[tab] || "Income";
+      const suffix = { income: "Income", expense: "Expense", topup: "Topup", packages: "Packages", refunds:"Refunds" }[tab] || "Income";
       const read = name => (document.getElementById(`finance${name}${suffix}`)?.value || "").trim();
+      const refundRead = name => (document.getElementById(`finance${name}Refunds`)?.value || "").trim();
+      if (tab === "refunds") return { query: refundRead("Search").toLowerCase(), type: "", from: refundRead("From"), to: refundRead("To") };
       return { query: read("Search").toLowerCase(), type: read("Type"), from: read("From"), to: read("To") };
     }
 
@@ -8242,7 +8785,7 @@
     }
 
     function clearFinanceLedgerFilters(tab) {
-      const suffix = { income: "Income", expense: "Expense", topup: "Topup", packages: "Packages" }[tab];
+      const suffix = { income: "Income", expense: "Expense", topup: "Topup", packages: "Packages", refunds:"Refunds" }[tab];
       if (!suffix) return;
       ["Search", "Type", "From", "To"].forEach(name => {
         const field = document.getElementById(`finance${name}${suffix}`);
@@ -8256,7 +8799,7 @@
       state.financeSubTab = sub;
       const ledgerDetails = document.getElementById("financeLedgerDetails");
       if (ledgerDetails) ledgerDetails.open = true;
-      ["income", "expense", "topup", "packages"].forEach(k => {
+      ["income", "expense", "topup", "packages", "refunds"].forEach(k => {
         const panel = document.getElementById(`finSubPanel-${k}`);
         const btn = document.getElementById(`finSubBtn-${k}`);
         if (panel) panel.classList.toggle("hidden", k !== sub);
@@ -9113,6 +9656,12 @@
             </div>`).join("")}
       `;
 
+      const refundContainer = document.getElementById("refundsFinanceList");
+      if (refundContainer) {
+        const rFilters=getFinanceLedgerFilters("refunds");
+        const refundItems=refundRows.filter(t=>financeDateWithinFilterA(t.time,rFilters)&&(!rFilters.query||`${t.customerName||""} ${t.note||""} ${t.type||""}`.toLowerCase().includes(rFilters.query)));
+        refundContainer.innerHTML=refundItems.length?refundItems.map(t=>`<article class="finance-refund-row"><div class="min-w-0"><div class="flex items-center gap-1.5"><span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold">${esc(t.type||"退款")}</span><strong>${esc(t.customerName||"會員")}</strong></div><div class="mt-1 text-[11px] text-[#6a4f3f]">${esc(t.time||"")} · ${esc(t.note||"請核對原交易")}</div></div><strong class="text-rose-800 tabular-nums">−$${Math.abs(safeMoney(t.cashPaid,0)).toLocaleString()}</strong></article>`).join(""):`<div class="empty-state">${refundRows.length?"無符合條件的退款／沖銷，請調整篩選。":"本期沒有退款／沖銷紀錄"}</div>`;
+      }
       const txContainer = document.getElementById("transactionsListContainer");
       const allWalletTx = financeTransactions.filter(t => {
         if (!String(t.time || "").startsWith(periodPrefix)) return false;
