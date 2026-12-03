@@ -4556,7 +4556,7 @@
     function splitServiceItems(service) {
       let text = String(service || "");
       if (!text.trim()) return [];
-      // 客戶端舊預約可能未附服務目錄；此 RICA 組合品名中的「VIO + 腋下」是品名本身，不是多項服務分隔符。
+      // 客戶端舊預約可能未附服務目錄；先保護已知的舊版 RICA 組合名稱。
       const protectedNames = [];
       const legacyRicaCombo = /RICA\s+熱蠟除毛\s*[（(]\s*超值組合\s*[）)]\s*VIO\s*[+＋]\s*腋下\s*[（(]\s*熱蠟組合\s*[）)]/i;
       const legacyMatch = text.match(legacyRicaCombo);
@@ -4576,11 +4576,30 @@
           protectedNames.push({ token, name });
         }
       });
-      return text.split(/\s*[+＋]\s*|\s*、\s*/).map(s => {
+      const parts = text.split(/\s*[+＋]\s*|\s*、\s*/).map(s => {
         let out = s.trim();
         protectedNames.forEach(x => { out = out.split(x.token).join(x.name); });
         return out.trim();
       }).filter(Boolean);
+      // 舊客戶端資料可能沒有服務目錄。這類預約常以「服務類別／方案 + 身體部位」
+      // 寫成一個品名（如「日式無痛淨毛（單堂） VIO + 腋下 (單堂)」）。
+      // 將右側只有部位名稱及堂數／組合註記的片段併回前一項；目錄中明確存在的獨立服務不合併。
+      const areaPattern = /^(?:VIO|比基尼線|私密處|腋下|前手|後手|全手|手臂|手部|手指|小腿|大腿|全腿|腿部|腳背|腳趾|足部|背部|美背|胸部|腹部|肚子|肚臍|腰部|臀部|臀線|全身|臉部|全臉|上唇|唇周|眉毛|眉心|鬢角|髮際線|頸部|脖子|耳朵|鼻毛)(?:\s*[、，／/和及&與]\s*(?:VIO|比基尼線|私密處|腋下|前手|後手|全手|手臂|手部|手指|小腿|大腿|全腿|腿部|腳背|腳趾|足部|背部|美背|胸部|腹部|肚子|肚臍|腰部|臀部|臀線|全身|臉部|全臉|上唇|唇周|眉毛|眉心|鬢角|髮際線|頸部|脖子|耳朵|鼻毛))*$/i;
+      const isCatalogBackedPart = part => protectedNames.some(x => x.name && part.includes(x.name));
+      const isAreaPart = part => {
+        if (isCatalogBackedPart(part)) return false;
+        const withoutSuffix = String(part || "").replace(/\s*[（(]\s*(?:單堂|多堂|熱蠟組合|超值組合|組合|套票扣\s*1\s*堂|扣\s*1\s*堂)\s*[）)]\s*$/i, "").trim();
+        return areaPattern.test(withoutSuffix);
+      };
+      const merged = [];
+      parts.forEach(part => {
+        if (merged.length && isAreaPart(part) && /(?:除毛|淨毛|熱蠟|脫毛)/i.test(merged[merged.length - 1])) {
+          merged[merged.length - 1] = `${merged[merged.length - 1]} + ${part}`;
+        } else {
+          merged.push(part);
+        }
+      });
+      return merged;
     }
     // 套票有時只保存套票 ID，服務文字可能為空；時序與月曆使用此 fallback。
     function getBookingServiceDisplayText(booking) {
