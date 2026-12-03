@@ -368,6 +368,31 @@
     .portal-past-status { flex:0 0 auto; padding:.25rem .5rem; border-radius:999px; font-size:.62rem; font-weight:800; white-space:nowrap; }
     .portal-past-time { margin-top:.28rem; color:#8d7971; font-size:.66rem; line-height:1.4; }
     .portal-past-mark { flex:0 0 auto; color:#c4a596; font-size:.9rem; }
+    .portal-booking-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; padding:.3rem; border:1px solid #eadfd7; border-radius:1rem; background:#faf5f2; }
+    .portal-booking-tab { display:flex; align-items:center; justify-content:center; gap:.45rem; min-width:0; min-height:2.75rem; padding:.55rem .4rem; border:1px solid transparent; border-radius:.75rem; background:transparent; color:#806a60; font-size:.74rem; font-weight:850; }
+    .portal-booking-tab.is-active { border-color:#f0e2dc; background:#fff; color:#956767; box-shadow:0 2px 8px rgba(105,77,77,.08); }
+    .portal-booking-tab-count { display:inline-flex; align-items:center; justify-content:center; min-width:1.35rem; height:1.35rem; padding:0 .35rem; border-radius:999px; background:#f3e5e2; color:#956767; font-size:.62rem; font-weight:900; }
+    .portal-appointment-head { display:flex; align-items:center; justify-content:space-between; gap:.6rem; padding:.7rem .85rem; border:1px solid #eadfd7; border-radius:1rem; background:linear-gradient(135deg,#fffaf7,#f7eee9); }
+    .portal-appointment-head strong { display:block; color:#594747; font-size:.78rem; }
+    .portal-appointment-head small { display:block; margin-top:.12rem; color:#8d7971; font-size:.66rem; }
+    .portal-appointment-count { flex:0 0 auto; padding:.32rem .6rem; border:1px solid #ead5cc; border-radius:999px; background:#fff; color:#956767; font-size:.68rem; font-weight:800; }
+    .portal-appointment-card { display:flex; align-items:stretch; gap:.7rem; min-width:0; padding:.7rem; border:1px solid #eee2d9; border-radius:1rem; background:linear-gradient(135deg,#fff 0%,#fdfaf7 100%); box-shadow:0 3px 10px rgba(105,77,77,.035); }
+    .portal-appointment-date { display:flex; flex:0 0 3.5rem; flex-direction:column; align-items:center; justify-content:center; min-height:4.25rem; padding:.35rem .15rem; border:1px solid #eadfd7; border-radius:.85rem; background:#fff8f5; color:#956767; line-height:1.1; }
+    .portal-appointment-date span { font-size:.62rem; font-weight:800; }
+    .portal-appointment-date strong { margin:.12rem 0; color:#594747; font-size:1.25rem; font-weight:900; font-variant-numeric:tabular-nums; }
+    .portal-appointment-main { flex:1 1 auto; min-width:0; }
+    .portal-appointment-topline { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.35rem .55rem; }
+    .portal-appointment-status { display:inline-flex; align-items:center; gap:.25rem; max-width:100%; padding:.25rem .5rem; border-radius:999px; font-size:.62rem; font-weight:850; line-height:1.2; }
+    .portal-appointment-time { color:#6f5b53; font-size:.68rem; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .portal-appointment-service { margin-top:.42rem; color:#33241d; font-size:.82rem; font-weight:900; line-height:1.4; overflow-wrap:anywhere; }
+    .portal-appointment-note { margin-top:.3rem; padding:.45rem .55rem; border-radius:.65rem; background:#faf6f2; color:#806a60; font-size:.66rem; line-height:1.45; overflow-wrap:anywhere; }
+    .portal-appointment-action { display:inline-flex; align-items:center; justify-content:center; gap:.35rem; min-height:2.5rem; margin-top:.55rem; padding:.48rem .75rem; border:1px solid #e7d4ca; border-radius:.75rem; background:#fff7f3; color:#895f54; font-size:.68rem; font-weight:850; }
+    .portal-booking-empty { padding:1.2rem .85rem; border:1px dashed #e4d6cf; border-radius:1rem; background:#fcfaf8; color:#8d7971; text-align:center; font-size:.74rem; line-height:1.6; }
+    .portal-past-filters { display:flex; gap:.4rem; overflow-x:auto; padding:.1rem 0 .25rem; scrollbar-width:none; }
+    .portal-past-filters::-webkit-scrollbar { display:none; }
+    .portal-past-filter { display:inline-flex; align-items:center; gap:.32rem; flex:0 0 auto; min-height:2.35rem; padding:.45rem .7rem; border:1px solid #eadfd7; border-radius:999px; background:#fff; color:#806a60; font-size:.66rem; font-weight:850; white-space:nowrap; }
+    .portal-past-filter.is-active { border-color:#956767; background:#956767; color:#fff; }
+    .portal-past-filter-count { opacity:.78; font-variant-numeric:tabular-nums; }
     .portal-history-summary { display:flex; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:.55rem; color:#8d7971; font-size:.68rem; }
     .portal-history-summary strong { color:#594747; font-size:.75rem; }
     .portal-ledger-item { display:flex; align-items:center; gap:.65rem; min-width:0; padding:.7rem; border:1px solid #eee2d9; border-radius:1rem; background:linear-gradient(135deg,#fff 0%,#fdfaf7 100%); box-shadow:0 3px 10px rgba(105,77,77,.035); }
@@ -404,6 +429,9 @@
       #bookingModalFooter #bk_submitBtn { min-width:7.5rem; }
       .portal-past-booking { gap:.55rem; padding:.55rem; }
       .portal-past-title-row { flex-wrap:wrap; }
+      .portal-appointment-card { gap:.55rem; padding:.58rem; }
+      .portal-appointment-date { flex-basis:3.2rem; }
+      .portal-appointment-action { width:100%; }
       .portal-ledger-item { align-items:flex-start; gap:.5rem; padding:.62rem; }
       .portal-ledger-icon { flex-basis:2rem; width:2rem; height:2rem; }
     }
@@ -1015,12 +1043,12 @@
 
       <!-- 我的預約 / 過往紀錄 分頁 -->
       <div class="mt-3 pt-3 border-t border-[#f1e8df]">
-        <div class="grid grid-cols-2 gap-2 mb-2.5">
-          <button type="button" id="cBkTabActive" onclick="switchCustomerBookingTab('active')" class="py-2 rounded-xl text-xs font-extrabold tab-active">📅 我的預約</button>
-          <button type="button" id="cBkTabPast" onclick="switchCustomerBookingTab('past')" class="py-2 rounded-xl text-xs font-extrabold tab-inactive">🕘 過往紀錄</button>
+        <div class="portal-booking-tabs mb-3" role="tablist" aria-label="預約紀錄分類">
+          <button type="button" id="cBkTabActive" role="tab" aria-selected="true" aria-controls="custPortalBookingsActive" onclick="switchCustomerBookingTab('active')" class="portal-booking-tab is-active"><span>📅 我的預約</span><span id="cBkActiveCount" class="portal-booking-tab-count">0</span></button>
+          <button type="button" id="cBkTabPast" role="tab" aria-selected="false" aria-controls="custPortalBookingsPast" onclick="switchCustomerBookingTab('past')" class="portal-booking-tab"><span>🕘 過往預約</span><span id="cBkPastCount" class="portal-booking-tab-count">0</span></button>
         </div>
-        <div id="custPortalBookingsActive" class="space-y-2"></div>
-        <div id="custPortalBookingsPast" class="space-y-2 hidden"></div>
+        <div id="custPortalBookingsActive" class="space-y-3" role="tabpanel" aria-labelledby="cBkTabActive"></div>
+        <div id="custPortalBookingsPast" class="space-y-3 hidden" role="tabpanel" aria-labelledby="cBkTabPast"></div>
       </div>
     </div>
 
@@ -4113,6 +4141,23 @@
       renderHomeTab();
     }
 
+    function isBookingSettlementDue(booking, now = new Date()) {
+      if (!booking || !["尚未到來", "已報到"].includes(String(booking.status || "").trim())) return false;
+      const dateMatch = String(booking.date || "").trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      const timeMatch = String(booking.startTime || "").trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);
+      if (!dateMatch || !timeMatch) return false;
+      const year = Number(dateMatch[1]), month = Number(dateMatch[2]), day = Number(dateMatch[3]);
+      let hour = Number(timeMatch[1]);
+      const minute = Number(timeMatch[2]);
+      const meridiem = String(timeMatch[3] || "").toUpperCase();
+      if (minute > 59 || hour > (meridiem ? 12 : 23) || (meridiem && hour < 1)) return false;
+      if (meridiem === "PM" && hour < 12) hour += 12;
+      if (meridiem === "AM" && hour === 12) hour = 0;
+      const appointmentAt = new Date(year, month - 1, day, hour, minute, 0, 0);
+      if (appointmentAt.getFullYear() !== year || appointmentAt.getMonth() !== month - 1 || appointmentAt.getDate() !== day) return false;
+      return now.getTime() - appointmentAt.getTime() >= 30 * 60 * 1000;
+    }
+
     function renderBoardStats() {
       const dateStr = state.selectedDate || formatTodayStr();
       const label = document.getElementById("boardDateLabel");
@@ -4154,11 +4199,8 @@
       const dayList = (state.bookings || []).filter(b => String(b.date || "").trim() === dateStr);
       const pending = getPendingBookingsList().length;
       const dayPending = dayList.filter(b => ["待審核", "改期申請中", "取消申請中"].indexOf(String(b.status || "").trim()) !== -1).length;
-      // 尚未報到＝待結算（尚未到來）；已報到在流程上等同結帳完成，不另列統計
-      const notArrived = dayList.filter(b => {
-        const st = String(b.status || "").trim();
-        return st === "尚未到來" || st === "已報到";
-      }).length;
+      // 僅把預約開始時間已過 30 分鐘且尚未完成的預約列為待結算。
+      const settlementDue = dayList.filter(b => isBookingSettlementDue(b)).length;
       const done = dayList.filter(b => String(b.status || "").trim() === "已完成").length;
       const now = new Date();
       const soon = dayList.filter(b => {
@@ -4204,13 +4246,13 @@
         const isPending = action === "pending";
         const isDone = action === "done";
         const disabled = count === 0;
-        const click = isPending ? "openReminderModal('pending')" : isDone ? "state.dayBookingsFilter='done'; renderDayBookings()" : action === "all" ? "state.dayBookingsFilter='all'; renderDayBookings()" : "state.dayBookingsFilter='settle'; renderDayBookings()";
+        const click = isPending ? "openReminderModal('pending')" : `jumpToDayBookings('${action === "done" ? "done" : action === "all" ? "all" : "settle"}', ${count})`;
         return `<button type="button" ${disabled ? "disabled" : ""} onclick="${click}" class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-left transition ${baseCls} ${disabled ? "opacity-50 cursor-not-allowed" : "hover:-translate-y-px"}"><span class="text-[11px] font-extrabold leading-tight">${labelText}</span><span class="min-w-[1.35rem] text-right text-base font-extrabold tabular-nums leading-none">${count}</span></button>`;
       };
       row.className = "grid grid-cols-3 gap-1.5";
       row.innerHTML = [
         chip("📅 預約總數", listCountApproved(dateStr), "all", "bg-[#fffaf5] border-[#f0e0d0] text-[#6a4f3f]"),
-        chip("🟠 待結算", notArrived, "settle", "bg-amber-50 border-amber-200 text-amber-900"),
+        chip("🟠 待結算", settlementDue, "settle", "bg-amber-50 border-amber-200 text-amber-900"),
         chip("🟢 已完成", done, "done", "bg-emerald-50 border-emerald-200 text-emerald-800")
       ].join("");
       const pendingBadge = document.getElementById("pendingCountBadge");
@@ -4809,7 +4851,7 @@
       const listAll = sortBookingsChronologicalCompletedLast(
         state.bookings.filter(b => b.date === dateStr && isApprovedCalendarStatus(b.status))
       );
-      const settleCount = listAll.filter(b => b.status === "尚未到來" || b.status === "已報到").length;
+      const settleCount = listAll.filter(b => isBookingSettlementDue(b)).length;
       const filter = state.dayBookingsFilter || "all";
       const nowF = new Date();
       const isSoonBooking = (b) => {
@@ -4821,7 +4863,7 @@
         return diff >= -30 * 60 * 1000 && diff <= 60 * 60 * 1000;
       };
       let list = listAll;
-      if (filter === "settle") list = listAll.filter(b => b.status === "尚未到來" || b.status === "已報到");
+      if (filter === "settle") list = listAll.filter(b => isBookingSettlementDue(b));
       else if (filter === "soon") list = listAll.filter(isSoonBooking);
       else if (filter === "done") list = listAll.filter(b => b.status === "已完成");
 
@@ -4854,7 +4896,10 @@
         return;
       }
       if (list.length === 0) {
-        container.innerHTML = `<div class="text-center py-6 text-xs text-[#8b7365] bg-[#fcfaf8] rounded-xl border border-dashed border-[#e5d8ca]">此篩選下沒有預約</div>`;
+        const emptyMessage = filter === "settle"
+          ? "目前沒有預約開始時間已超過 30 分鐘、待完成結算的預約"
+          : "此篩選下沒有預約";
+        container.innerHTML = `<div class="text-center py-6 px-3 text-xs text-[#8b7365] bg-[#fcfaf8] rounded-xl border border-dashed border-[#e5d8ca]">${emptyMessage}</div>`;
         return;
       }
 
@@ -10478,90 +10523,101 @@
 
         const activeBookings = bookings.filter(b =>
           ["待審核", "改期申請中", "取消申請中", "尚未到來", "已報到"].indexOf(String(b.status || "").trim()) !== -1
-        );
+        ).slice().sort((a, b) => `${a.date || ""} ${a.startTime || ""}`.localeCompare(`${b.date || ""} ${b.startTime || ""}`));
         const pastBookings = bookings.filter(b =>
           ["已完成", "取消", "已取消"].indexOf(String(b.status || "").trim()) !== -1
         ).sort((a, b) => `${b.date || ""} ${b.startTime || ""}`.localeCompare(`${a.date || ""} ${a.startTime || ""}`));
         const activeBox = document.getElementById("custPortalBookingsActive");
         const pastBox = document.getElementById("custPortalBookingsPast");
+        const activeCountBadge = document.getElementById("cBkActiveCount");
+        const pastCountBadge = document.getElementById("cBkPastCount");
+        if (activeCountBadge) activeCountBadge.textContent = String(activeBookings.length);
+        if (pastCountBadge) pastCountBadge.textContent = String(pastBookings.length);
         if (activeBox) {
-          if (activeBookings.length === 0) {
-            activeBox.innerHTML = `<div class="text-xs text-[#8b7365] py-2">目前沒有進行中的預約</div>`;
-          } else {
-            const limit = 5;
-            const showAll = !!state.custShowAllActiveBookings;
-            const viewList = showAll ? activeBookings : activeBookings.slice(0, limit);
-            activeBox.innerHTML = viewList.map(b => {
-              const st = String(b.status || "").trim();
-              const badgeCls =
-                st === "待審核" ? "bg-amber-100 text-amber-800" :
-                st === "改期申請中" ? "bg-sky-100 text-sky-800 border border-sky-300" :
-                st === "取消申請中" ? "bg-rose-100 text-rose-800 border border-rose-300" :
-                "bg-emerald-100 text-emerald-800";
-              return `
-              <div class="text-xs p-2.5 rounded-xl bg-[#fcfaf8] border border-[#efe4d8] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <div class="font-extrabold text-[#33241d]">${esc(b.date)} ${esc(b.startTime)} · ${esc(b.service)}</div>
-                  ${b.note ? `<div class="text-[11px] text-[#7c6557] mt-0.5">${esc(b.note)}</div>` : ""}
+          const limit = 5;
+          const showAll = !!state.custShowAllActiveBookings;
+          const viewList = showAll ? activeBookings : activeBookings.slice(0, limit);
+          const activeCards = viewList.map(b => {
+            const st = String(b.status || "").trim();
+            const dateText = String(b.date || "").slice(0, 10);
+            const dateParts = dateText.split("-");
+            const validDate = /^\d{4}-\d{2}-\d{2}$/.test(dateText);
+            const dateObj = validDate ? new Date(Number(dateParts[0]), Number(dateParts[1]) - 1, Number(dateParts[2])) : null;
+            const weekday = dateObj ? ["日", "一", "二", "三", "四", "五", "六"][dateObj.getDay()] : "";
+            const statusInfo = st === "待審核" ? ["⏳", "bg-amber-50 text-amber-800 border border-amber-200"]
+              : st === "改期申請中" ? ["↻", "bg-sky-50 text-sky-800 border border-sky-200"]
+              : st === "取消申請中" ? ["!", "bg-rose-50 text-rose-800 border border-rose-200"]
+              : st === "已報到" ? ["●", "bg-orange-50 text-orange-800 border border-orange-200"]
+              : ["●", "bg-emerald-50 text-emerald-800 border border-emerald-200"];
+            const canRequestChange = ["尚未到來", "待審核"].indexOf(st) !== -1;
+            return `
+              <article class="portal-appointment-card">
+                <div class="portal-appointment-date" aria-label="${esc(dateText || "日期未記錄")}">
+                  <span>${validDate ? `${Number(dateParts[1])} 月` : "預約日"}</span>
+                  <strong>${validDate ? esc(dateParts[2]) : "—"}</strong>
+                  <span>${weekday ? `週${weekday}` : "日期"}</span>
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeCls}">${esc(st)}</span>
-                  ${["尚未到來","待審核"].indexOf(st) !== -1 ? `
-                    <button type="button" onclick="openCustChangeBookingModal('${escJs(b.id)}')" class="px-2.5 py-1.5 rounded-lg bg-[#8c5e43] text-white text-[11px] font-extrabold shadow-sm hover:bg-[#7a4f38] border border-[#744c36]">異動</button>
-                  ` : ""}
+                <div class="portal-appointment-main">
+                  <div class="portal-appointment-topline">
+                    <span class="portal-appointment-status ${statusInfo[1]}"><span aria-hidden="true">${statusInfo[0]}</span>${esc(customerStatusLabel(st))}</span>
+                    <time class="portal-appointment-time">${esc(b.startTime || "時間未記錄")}${b.endTime ? `–${esc(b.endTime)}` : ""}</time>
+                  </div>
+                  <h3 class="portal-appointment-service">${esc(b.service || "預約服務")}</h3>
+                  ${b.note ? `<div class="portal-appointment-note">備註：${esc(b.note)}</div>` : ""}
+                  ${canRequestChange ? `<button type="button" onclick="openCustChangeBookingModal('${escJs(b.id)}')" class="portal-appointment-action">更改或取消預約 <span aria-hidden="true">›</span></button>` : ""}
                 </div>
-              </div>`;
-            }).join("") + (activeBookings.length > limit ? `
-              <button type="button" onclick="state.custShowAllActiveBookings=${showAll ? "false" : "true"}; renderCustomerPortalView();" class="w-full py-2 rounded-xl text-xs font-extrabold bg-[#f3ece5] text-[#6a4f3f] hover:bg-[#e7dcd0]">
-                ${showAll ? "收合，只顯示最近 5 筆" : `展開其餘 ${activeBookings.length - limit} 筆預約`}
-              </button>` : "");
-          }
+              </article>`;
+          }).join("");
+          activeBox.innerHTML = `
+            <div class="portal-appointment-head"><div><strong>預約行程</strong><small>依時間排序，狀態更新後會同步顯示</small></div><span class="portal-appointment-count">${activeBookings.length} 筆</span></div>
+            ${activeBookings.length ? activeCards : `<div class="portal-booking-empty"><div class="text-lg mb-1">🌿</div><strong class="text-[#594747]">目前沒有進行中的預約</strong><div>有新預約後，行程會顯示在這裡。</div></div>`}
+            ${activeBookings.length > limit ? `<button type="button" onclick="state.custShowAllActiveBookings=${showAll ? "false" : "true"}; renderCustomerPortalView();" class="w-full min-h-[2.75rem] rounded-xl text-xs font-extrabold bg-[#f3ece5] text-[#6a4f3f] hover:bg-[#e7dcd0]">${showAll ? "收合，只顯示最近 5 筆" : `查看其餘 ${activeBookings.length - limit} 筆預約`}</button>` : ""}
+          `;
         }
         if (pastBox) {
-          if (pastBookings.length === 0) {
-            pastBox.innerHTML = `<div class="portal-past-history-head"><div><strong>預約回顧</strong><small>完成或取消的預約會整理在這裡</small></div><span class="portal-past-count">0 筆</span></div><div class="portal-ledger-empty">目前尚無過往預約紀錄</div>`;
-          } else {
-            const limit = 5;
-            const showAll = !!state.custShowAllPastBookings;
-            const viewList = showAll ? pastBookings : pastBookings.slice(0, limit);
-            const completedCount = pastBookings.filter(b => String(b.status || "").trim() === "已完成").length;
-            const cancelledCount = pastBookings.length - completedCount;
-            pastBox.innerHTML = `
-              <div class="portal-past-history-head">
-                <div><strong>預約回顧</strong><small>已完成 ${completedCount} 筆 · 已取消 ${cancelledCount} 筆</small></div>
-                <span class="portal-past-count">共 ${pastBookings.length} 筆</span>
-              </div>` + viewList.map(b => {
-                const dateText = String(b.date || "").slice(0, 10);
-                const dateParts = dateText.split("-");
-                const validDate = /^\d{4}-\d{2}-\d{2}$/.test(dateText);
-                const dateObj = validDate ? new Date(Number(dateParts[0]), Number(dateParts[1]) - 1, Number(dateParts[2])) : null;
-                const weekday = dateObj ? ["日", "一", "二", "三", "四", "五", "六"][dateObj.getDay()] : "";
-                const monthLabel = validDate ? `${Number(dateParts[1])} 月` : "日期";
-                const dayLabel = validDate ? dateParts[2] : "—";
-                const st = String(b.status || "").trim();
-                const isCompleted = st === "已完成";
-                const statusCls = isCompleted ? "bg-emerald-50 text-emerald-800 border border-emerald-100" : "bg-rose-50 text-rose-700 border border-rose-100";
-                return `
-                  <article class="portal-past-booking">
-                    <div class="portal-past-date" aria-label="${esc(dateText || "日期未記錄")}">
-                      <span class="portal-past-date-month">${esc(monthLabel)}</span>
-                      <strong class="portal-past-date-day">${esc(dayLabel)}</strong>
-                      <span class="portal-past-date-weekday">${weekday ? `週${weekday}` : (validDate ? dateParts[0] : "紀錄")}</span>
-                    </div>
-                    <div class="portal-past-main">
-                      <div class="portal-past-title-row">
-                        <strong class="portal-past-service">${esc(b.service || "預約服務")}</strong>
-                        <span class="portal-past-status ${statusCls}">${esc(customerStatusLabel(b.status))}</span>
-                      </div>
-                      <div class="portal-past-time"><time>${esc(dateText || "日期未記錄")}${weekday ? `（週${weekday}）` : ""} · ${esc(b.startTime || "時間未記錄")}</time></div>
-                    </div>
-                    <span class="portal-past-mark" aria-hidden="true">✦</span>
-                  </article>`;
-              }).join("") + (pastBookings.length > limit ? `
-              <button type="button" onclick="state.custShowAllPastBookings=${showAll ? "false" : "true"}; renderCustomerPortalView();" class="portal-past-more w-full py-2.5 rounded-xl text-xs font-extrabold bg-[#f3ece5] text-[#6a4f3f] hover:bg-[#e7dcd0]">
-                ${showAll ? "收合，只顯示最近 5 筆" : `展開其餘 ${pastBookings.length - limit} 筆紀錄`}
-              </button>` : "");
-          }
+          const completedCount = pastBookings.filter(b => String(b.status || "").trim() === "已完成").length;
+          const cancelledCount = pastBookings.length - completedCount;
+          const pastFilter = ["completed", "cancelled"].includes(state.custPastBookingFilter) ? state.custPastBookingFilter : "all";
+          const filteredPast = pastBookings.filter(b => pastFilter === "completed"
+            ? String(b.status || "").trim() === "已完成"
+            : pastFilter === "cancelled" ? ["取消", "已取消"].includes(String(b.status || "").trim()) : true);
+          const limit = 5;
+          const showAll = !!state.custShowAllPastBookings;
+          const viewList = showAll ? filteredPast : filteredPast.slice(0, limit);
+          const filterButton = (key, label, count) => `<button type="button" class="portal-past-filter ${pastFilter === key ? "is-active" : ""}" aria-pressed="${pastFilter === key}" onclick="setCustomerPastBookingFilter('${key}')">${label}<span class="portal-past-filter-count">${count}</span></button>`;
+          const pastCards = viewList.map(b => {
+            const dateText = String(b.date || "").slice(0, 10);
+            const dateParts = dateText.split("-");
+            const validDate = /^\d{4}-\d{2}-\d{2}$/.test(dateText);
+            const dateObj = validDate ? new Date(Number(dateParts[0]), Number(dateParts[1]) - 1, Number(dateParts[2])) : null;
+            const weekday = dateObj ? ["日", "一", "二", "三", "四", "五", "六"][dateObj.getDay()] : "";
+            const monthLabel = validDate ? `${Number(dateParts[1])} 月` : "日期";
+            const dayLabel = validDate ? dateParts[2] : "—";
+            const st = String(b.status || "").trim();
+            const isCompleted = st === "已完成";
+            const statusCls = isCompleted ? "bg-emerald-50 text-emerald-800 border border-emerald-100" : "bg-rose-50 text-rose-700 border border-rose-100";
+            return `
+              <article class="portal-past-booking">
+                <div class="portal-past-date" aria-label="${esc(dateText || "日期未記錄")}">
+                  <span class="portal-past-date-month">${esc(monthLabel)}</span>
+                  <strong class="portal-past-date-day">${esc(dayLabel)}</strong>
+                  <span class="portal-past-date-weekday">${weekday ? `週${weekday}` : (validDate ? dateParts[0] : "紀錄")}</span>
+                </div>
+                <div class="portal-past-main">
+                  <div class="portal-past-title-row">
+                    <strong class="portal-past-service">${esc(b.service || "預約服務")}</strong>
+                    <span class="portal-past-status ${statusCls}">${isCompleted ? "✓ " : "× "}${esc(customerStatusLabel(st))}</span>
+                  </div>
+                  <div class="portal-past-time"><time>${esc(dateText || "日期未記錄")}${weekday ? `（週${weekday}）` : ""} · ${esc(b.startTime || "時間未記錄")}${b.endTime ? `–${esc(b.endTime)}` : ""}</time></div>
+                </div>
+              </article>`;
+          }).join("");
+          pastBox.innerHTML = `
+            <div class="portal-past-history-head"><div><strong>預約回顧</strong><small>已完成 ${completedCount} 筆 · 已取消 ${cancelledCount} 筆</small></div><span class="portal-past-count">共 ${pastBookings.length} 筆</span></div>
+            ${pastBookings.length ? `<div class="portal-past-filters" role="group" aria-label="篩選過往預約">${filterButton("all", "全部", pastBookings.length)}${filterButton("completed", "已完成", completedCount)}${filterButton("cancelled", "已取消", cancelledCount)}</div>` : ""}
+            ${filteredPast.length ? pastCards : `<div class="portal-booking-empty">${pastBookings.length ? "這個分類目前沒有預約紀錄。" : "目前尚無過往預約紀錄，完成或取消的預約會整理在這裡。"}</div>`}
+            ${filteredPast.length > limit ? `<button type="button" onclick="state.custShowAllPastBookings=${showAll ? "false" : "true"}; renderCustomerPortalView();" class="portal-past-more w-full min-h-[2.75rem] rounded-xl text-xs font-extrabold bg-[#f3ece5] text-[#6a4f3f] hover:bg-[#e7dcd0]">${showAll ? "收合，只顯示最近 5 筆" : `查看其餘 ${filteredPast.length - limit} 筆紀錄`}</button>` : ""}
+          `;
         }
         switchCustomerBookingTab(state.custActiveBookingTab || "active");
       } else {
@@ -10709,8 +10765,15 @@
       if (p) p.classList.toggle("hidden", isActive);
       const ba = document.getElementById("cBkTabActive");
       const bp = document.getElementById("cBkTabPast");
-      if (ba) ba.className = `py-2 rounded-xl text-xs font-extrabold ${isActive ? "tab-active" : "tab-inactive"}`;
-      if (bp) bp.className = `py-2 rounded-xl text-xs font-extrabold ${!isActive ? "tab-active" : "tab-inactive"}`;
+      if (ba) { ba.classList.toggle("is-active", isActive); ba.setAttribute("aria-selected", String(isActive)); }
+      if (bp) { bp.classList.toggle("is-active", !isActive); bp.setAttribute("aria-selected", String(!isActive)); }
+    }
+
+    function setCustomerPastBookingFilter(filter) {
+      state.custPastBookingFilter = ["completed", "cancelled"].includes(filter) ? filter : "all";
+      state.custShowAllPastBookings = false;
+      renderCustomerPortalView();
+      switchCustomerBookingTab("past");
     }
 
     function renderCustomerNoticeContent() {
