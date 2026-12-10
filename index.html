@@ -1453,7 +1453,7 @@
                 <button type="button" onclick="shiftBoardDate(1)" title="後一天"
                   class="w-8 h-8 rounded-full text-sm font-extrabold text-[#6a5344] hover:bg-white hover:text-[#33241d] transition flex items-center justify-center">›</button>
               </div>
-              <button type="button" onclick="openReminderModal('pending')"
+              <button type="button" onclick="openPendingReminderModal()"
                 class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-[11px] font-extrabold bg-[#fff8eb] text-[#9a6700] border border-[#f5e0a8] hover:bg-[#fff1d6] transition">
                 <span>待審核</span>
                 <span id="pendingCountBadge" class="min-w-[1.15rem] h-5 px-1.5 rounded-full bg-[#d97706] text-white text-[10px] leading-5 text-center">0</span>
@@ -4078,15 +4078,16 @@
             const doc = await transaction.get(ref);
             if (!doc.exists) return null;
             const current = doc.data() || {};
-            if (String(current.customerRequestSyncKey || "") === syncKey) return null;
             const currentStatus = String(current.status || "").trim();
+            const currentNote = String(current.note || "");
+            if (String(current.customerRequestSyncKey || "") === syncKey && currentStatus === targetStatus && currentNote === String(request.note || "")) return null;
             const mayApply = ["尚未到來", "待審核", "改期申請中", "取消申請中"].indexOf(currentStatus) !== -1;
             if (!mayApply) return null;
 
             const note = String(request.note || "");
             const patch = { customerRequestSyncKey: syncKey };
             if (currentStatus !== targetStatus) patch.status = targetStatus;
-            if (String(current.note || "") !== note) patch.note = note;
+            if (currentNote !== note) patch.note = note;
             if (patch.status || Object.prototype.hasOwnProperty.call(patch, "note")) patch.updatedAt = new Date().toISOString();
             transaction.set(ref, patch, { merge: true });
             return { id, ...current, ...patch };
@@ -4795,7 +4796,7 @@
         const isPending = action === "pending";
         const isDone = action === "done";
         const disabled = count === 0;
-        const click = isPending ? "openReminderModal('pending')" : `jumpToDayBookings('${action === "done" ? "done" : action === "all" ? "all" : "settle"}', ${count})`;
+        const click = isPending ? "openPendingReminderModal()" : `jumpToDayBookings('${action === "done" ? "done" : action === "all" ? "all" : "settle"}', ${count})`;
         return `<button type="button" ${disabled ? "disabled" : ""} onclick="${click}" class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-left transition ${baseCls} ${disabled ? "opacity-50 cursor-not-allowed" : "hover:-translate-y-px"}"><span class="text-[11px] font-extrabold leading-tight">${labelText}</span><span class="min-w-[1.35rem] text-right text-base font-extrabold tabular-nums leading-none">${count}</span></button>`;
       };
       row.className = "grid grid-cols-3 gap-1.5";
@@ -4839,6 +4840,23 @@
       renderBoardStats();
       renderCalendarGrid();
       renderDayBookings();
+    }
+
+    async function openPendingReminderModal() {
+      if (fuyuFirebaseAuth && fuyuFirebaseAuth.currentUser) {
+        setLoading(true, "同步客戶待審核申請中...");
+        let result = { failed: 0 };
+        try {
+          result = await syncPendingBookingRequestsToFirestore_();
+        } catch (err) {
+          console.warn("開啟待審核清單前同步申請失敗", err);
+          result = { failed: 1 };
+        } finally {
+          setLoading(false);
+        }
+        if (result && result.failed) showToast("部分客戶異動申請未能同步，請稍後重新整理待審核清單。", true);
+      }
+      openReminderModal("pending");
     }
 
     function openReminderModal(type) {
