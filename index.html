@@ -3070,8 +3070,8 @@
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbzvobWMdW_reX803Sn0lldJZF0VfSVkr0tWI1oDAr8urJK3hZ0964mAcxqaq1W27VA-Jg/exec";
 
-    // Firebase 第 1 階段：初始化與既有 Apps Script 並存。
-    // 目前不讀寫任何 Firebase 資料，避免影響正式系統。
+    // 管理端以 Firebase Auth 驗證；預約資料改由 Apps Script 寫入 Sheets 並排入 Firestore outbox。
+    // 會員端預約只經 Apps Script；會員端不直接讀寫 Firestore。
     const FUYU_FIREBASE_CONFIG = {
       apiKey: "AIzaSyAP2Ic0J2FFilB4w9lnsR8XWeh3Aqghvpw",
       authDomain: "fuyu-bded0.firebaseapp.com",
@@ -3094,7 +3094,7 @@
         fuyuFirebaseDb = firebase.firestore();
         fuyuFirebaseAuth = firebase.auth();
         window.fuyuFirebase = { app: fuyuFirebaseApp, db: fuyuFirebaseDb, auth: fuyuFirebaseAuth, ready: true };
-        console.info("[Firebase] Web SDK 初始化成功；目前仍使用 Apps Script 讀寫正式資料");
+        console.info("[Firebase] Web SDK 初始化成功；管理端預約寫入由 Apps Script outbox 同步至 Firestore");
       }
     } catch (firebaseErr) {
       window.fuyuFirebase = { ready: false, error: String(firebaseErr && firebaseErr.message || firebaseErr) };
@@ -3712,7 +3712,7 @@
         measureLoginStage_("Firestore 價目與禁約同步", () => syncCatalogAndBlockedFromFirestore_()),
         measureLoginStage_("Firestore 預約日期區間同步", () => syncInitialBookingsFromFirestore_())
       ]);
-      await measureLoginStage_("待審核申請同步", () => syncPendingBookingRequestsToFirestore_(Array.isArray(snap && snap.pendingRequests) ? snap.pendingRequests : undefined));
+        await measureLoginStage_("待審核申請載入", () => syncPendingBookingRequestsToFirestore_(Array.isArray(snap && snap.pendingRequests) ? snap.pendingRequests : undefined));
       document.getElementById("adminLoginPage").classList.add("hidden");
       document.getElementById("customerView").classList.add("hidden");
       document.getElementById("adminView").classList.remove("hidden");
@@ -3743,7 +3743,7 @@
           updateLastSyncDisplay(formatNowTimeStr());
           if (!silent) {
             if (requestSync.failed) showToast("一般資料已是最新，但客戶異動申請同步失敗；請確認 Apps Script 已更新部署", true);
-            else if (requestSync.synced) showToast(`已同步 ${requestSync.synced} 筆客戶預約異動申請`);
+            else if (requestSync.queued) showToast(`${requestSync.queued} 筆客戶異動由 Apps Script 佇列處理`);
             else showToast("已是最新，無需更新");
           }
           return;
@@ -3757,7 +3757,7 @@
         const requestSync = await syncPendingBookingRequestsToFirestore_(Array.isArray(res && res.pendingRequests) ? res.pendingRequests : undefined);
         if (!silent) {
           if (requestSync.failed) showToast("一般資料已更新，但客戶異動申請同步失敗；請確認 Apps Script 已更新部署", true);
-          else if (requestSync.synced) showToast(`已同步 ${requestSync.synced} 筆客戶預約異動申請`);
+          else if (requestSync.queued) showToast(`${requestSync.queued} 筆客戶異動由 Apps Script 佇列處理`);
           else showToast(forceRefresh ? "已重整完成" : "已是最新");
         }
       } catch (err) {
@@ -3827,31 +3827,20 @@
       payload.id = id;
       const bookingIdInput = document.getElementById("bk_id");
       if (bookingIdInput) bookingIdInput.value = id;
-      await fuyuFirebaseDb.collection("bookings").doc(id).set(booking, { merge: true });
-      const map = {}; (state.bookings || []).forEach(b => { if (b && b.id) map[String(b.id)] = b; });
-      map[id] = booking;
-      state.bookings = Object.keys(map).map(k => map[k]);
-      if (["待審核", "改期申請中", "取消申請中", "尚未到來"].indexOf(String(booking.status || "").trim()) !== -1) {
-        try {
-          const mirror = await apiPost({ action: "mirrorBookingToCustomerPortalAdmin", payload: booking });
-          if (mirror && mirror.dataVersion) state.dataVersion = String(mirror.dataVersion);
-        } catch (err) {
-          throw new Error("預約已存入店家 Firestore，但同步至客戶會員頁失敗：" + (err.message || "請稍後重試") + "。請重新儲存此筆預約完成同步。");
-        }
-      }
+      const result = await apiPost({ action: "saveBookingAdmin", payload: booking });
+      applyBookingSaveResult(result);
       await logFirebaseOperation_(previousBooking ? "修改預約" : "新增預約", `${booking.date} ${booking.startTime} ${booking.customerName || ""}`, previousBooking || {}, booking);
       renderHomeTab();
-      return booking;
+      return result.booking || booking;
     }
 
     async function deleteBookingFromFirestore_(booking, syncCustomerPortal = true) {
       if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) throw new Error("Firebase 登入狀態已失效，請重新登入");
       if (!booking || !booking.id) throw new Error("找不到預約編號，無法刪除");
-      // 先移除會員端仍讀取的 Sheets 列；若此步失敗，保留 Firestore 與畫面資料供重試。
       if (syncCustomerPortal) {
-        await apiPost({ action: "deleteBookingPortalMirrorAdmin", bookingId: String(booking.id) });
+        const result = await apiPost({ action: "deleteBookingPortalMirrorAdmin", bookingId: String(booking.id) });
+        if (result && result.dataVersion) state.dataVersion = String(result.dataVersion);
       }
-      await fuyuFirebaseDb.collection("bookings").doc(String(booking.id)).delete();
       state.bookings = (state.bookings || []).filter(b => String(b.id) !== String(booking.id));
       renderHomeTab();
       try {
@@ -3877,26 +3866,12 @@
     }
 
     async function loadBookingsFromFirestoreRange_(from, to) {
+      if (!state.bookingsFirestoreReady) throw new Error("Firestore 預約尚未完成受控切換");
       if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) throw new Error("Firebase 尚未登入");
       const ref = fuyuFirebaseDb.collection("bookings");
       let snap = await measureLoginRead_(`bookings.date-range ${from}..${to}`, () => ref.where("date", ">=", from).where("date", "<=", to).get());
       let rows = []; snap.forEach(doc => rows.push(bookingFromFirestore_(doc)));
-      // 只在 Firestore 該區間完全沒有資料時，將既有試算表快照播種一次。
-      if (!rows.length) {
-        const legacy = (state.bookings || []).filter(b => String(b.date || "") >= from && String(b.date || "") <= to);
-        if (legacy.length) {
-          const batch = fuyuFirebaseDb.batch();
-          const seededById = {};
-          legacy.forEach(b => {
-            const x = bookingForFirestore_(b);
-            if (x.id) seededById[x.id] = x;
-          });
-          Object.keys(seededById).forEach(id => batch.set(ref.doc(id), seededById[id], { merge: true }));
-          await batch.commit();
-          // 批次寫入成功後沿用同區間的 Apps Script 快照，不立即再讀同一段 Firestore。
-          rows = Object.keys(seededById).map(id => bookingFromFirestore_({ id, data: () => seededById[id] }));
-        }
-      }
+      // 歷史資料由受控的 Apps Script 分批回填工具匯入；登入／瀏覽日期時不自動播種或寫入整批文件。
       return rows;
     }
 
@@ -4147,6 +4122,7 @@
     }
 
     async function syncInitialBookingsFromFirestore_(forceRefresh = false) {
+      if (!state.bookingsFirestoreReady) return;
       if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) return;
       const meta = state.snapshotMeta || {};
       const from = String(meta.bookingFrom || "").trim();
@@ -4196,66 +4172,8 @@
         requests = Array.isArray(response && response.requests) ? response.requests : [];
       }
       state.pendingBookingRequests = requests;
-      const syncVersion = String(state.dataVersion || "");
-      const priorResult = state.pendingBookingRequestSyncResult;
-      if (syncVersion && state.pendingBookingRequestSyncVersion === syncVersion && priorResult && !priorResult.failed) return priorResult;
-      const updatedBookings = [];
-      let failed = 0;
-      for (const request of requests) {
-        const id = String(request.bookingId || "").trim();
-        const targetStatus = String(request.status || "").trim();
-        if (!id || ["待審核", "改期申請中", "取消申請中"].indexOf(targetStatus) === -1) continue;
-        const syncKey = bookingRequestSyncKey_(request);
-        const ref = fuyuFirebaseDb.collection("bookings").doc(id);
-        try {
-          let transactionReadDocuments = 0;
-          const updated = await measureLoginRead_(`bookings.doc.transaction ${id}`, () => fuyuFirebaseDb.runTransaction(async transaction => {
-            const doc = await transaction.get(ref);
-            if (doc.exists) transactionReadDocuments++;
-            if (!doc.exists) return null;
-            const current = doc.data() || {};
-            const currentStatus = String(current.status || "").trim();
-            const currentNote = String(current.note || "");
-            const requestedDate = targetStatus === "改期申請中" ? String(request.requestedDate || "") : "";
-            const requestedStartTime = targetStatus === "改期申請中" ? String(request.requestedStartTime || "") : "";
-            const currentRequestedDate = String(current.customerRequestedDate || "");
-            const currentRequestedStartTime = String(current.customerRequestedStartTime || "");
-            if (String(current.customerRequestSyncKey || "") === syncKey && currentStatus === targetStatus && currentNote === String(request.note || "") && currentRequestedDate === requestedDate && currentRequestedStartTime === requestedStartTime) return null;
-            const mayApply = ["尚未到來", "待審核", "改期申請中", "取消申請中"].indexOf(currentStatus) !== -1;
-            if (!mayApply) return null;
-
-            const note = String(request.note || "");
-            const patch = {
-              customerRequestSyncKey: syncKey,
-              customerRequestedDate: requestedDate,
-              customerRequestedStartTime: requestedStartTime
-            };
-            if (currentStatus !== targetStatus) patch.status = targetStatus;
-            if (currentNote !== note) patch.note = note;
-            if (currentStatus !== targetStatus || currentNote !== note || currentRequestedDate !== requestedDate || currentRequestedStartTime !== requestedStartTime) patch.updatedAt = new Date().toISOString();
-            transaction.set(ref, patch, { merge: true });
-            return { id, ...current, ...patch };
-          }), () => transactionReadDocuments);
-          if (updated) updatedBookings.push(updated);
-        } catch (err) {
-          failed++;
-          console.warn("同步單筆客戶預約異動失敗", id, err);
-        }
-      }
-
-      if (updatedBookings.length) {
-        const byId = {};
-        (state.bookings || []).forEach(b => { if (b && b.id) byId[String(b.id)] = b; });
-        updatedBookings.forEach(b => { byId[String(b.id)] = b; });
-        state.bookings = Object.keys(byId).map(id => byId[id]);
-        renderHomeTab();
-        if (state.selectedDate) {
-          try { renderCalendarGrid(); renderDayBookings(); } catch (_) {}
-        }
-      }
-      const result = { synced: updatedBookings.length, failed };
+      const result = { synced: 0, queued: requests.length, failed: 0, source: "apps-script-outbox" };
       state.pendingBookingRequestSyncResult = result;
-      if (!failed && syncVersion) state.pendingBookingRequestSyncVersion = syncVersion;
       return result;
     }
 
@@ -4276,6 +4194,7 @@
         state.dataVersion = incomingVersion;
       }
       if (Object.prototype.hasOwnProperty.call(snap, "snapshotMeta")) state.snapshotMeta = snap.snapshotMeta || null;
+      if (Object.prototype.hasOwnProperty.call(snap, "bookingsFirestoreReady")) state.bookingsFirestoreReady = snap.bookingsFirestoreReady === true;
       if (Object.prototype.hasOwnProperty.call(snap, "pendingRequests")) state.pendingBookingRequests = Array.isArray(snap.pendingRequests) ? snap.pendingRequests : [];
       state.webAppUrl = snap.webAppUrl || state.webAppUrl || "";
       if (Object.prototype.hasOwnProperty.call(snap, "analytics")) state.analytics = snap.analytics || null;
@@ -5794,21 +5713,19 @@
       const before = { ...booking };
       const patch = { ...(extraPatch || {}), status: String(newStatus || ""), updatedAt: new Date().toISOString() };
       const updated = { ...booking, ...patch };
-      // 先更新會員頁資料來源，成功後才更動 Firestore；失敗時保留待審核狀態供重試。
-      const mirror = await apiPost({ action: "mirrorBookingToCustomerPortalAdmin", payload: updated });
-      if (mirror && mirror.dataVersion) state.dataVersion = String(mirror.dataVersion);
-      await fuyuFirebaseDb.collection("bookings").doc(String(booking.id)).set(patch, { merge: true });
-      state.bookings = (state.bookings || []).map(b => String(b.id) === String(booking.id) ? updated : b);
+      const result = await apiPost({ action: "saveBookingAdmin", payload: updated });
+      applyBookingSaveResult(result);
+      const saved = result.booking || updated;
       renderHomeTab();
       if (state.selectedDate) {
         try { renderCalendarGrid(); renderDayBookings(); } catch (_) {}
       }
       try {
-        await logFirebaseOperation_(newStatus === "已取消" ? "同意取消預約" : "核准預約", `${updated.date || ""} ${updated.startTime || ""} ${updated.customerName || ""}`, before, updated);
+        await logFirebaseOperation_(newStatus === "已取消" ? "同意取消預約" : "核准預約", `${saved.date || ""} ${saved.startTime || ""} ${saved.customerName || ""}`, before, saved);
       } catch (err) {
         console.warn("預約狀態已更新，但操作紀錄寫入失敗", err);
       }
-      return updated;
+      return saved;
     }
 
     function acquirePendingBookingActionLock_(bookingId) {
