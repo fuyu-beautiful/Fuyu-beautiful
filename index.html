@@ -4993,13 +4993,20 @@
                     <div class="text-[#5c4638] mt-1">${esc(b.service || "未指定項目")}${b.note ? `（${esc(b.note)}）` : ""}</div>
                     ${isReschedReq ? `<div class="mt-1 font-extrabold text-sky-800">客戶希望改至：${requestedDate && requestedStartTime ? `${esc(requestedDate)} ${esc(requestedStartTime)}` : "未讀取到申請時段，請重新同步"}</div>` : ""}
                   </div>
-                  <div class="flex items-center gap-1.5 shrink-0">
+                  <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                     ${isCancelReq ? `
                       <button type="button" onclick="quickApproveCancelBooking('${escJs(b.id)}')" class="px-2.5 py-1.5 rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700">
                         ✓ 同意取消
                       </button>
                       <button type="button" onclick="quickApproveBooking('${escJs(b.id)}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-rose-300 text-rose-800 font-bold">
                         保留原約（撤回取消申請）
+                      </button>
+                    ` : isReschedReq ? `
+                      <button type="button" onclick="confirmEditPendingBooking('${escJs(b.id)}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700">
+                        編輯希望時段
+                      </button>
+                      <button type="button" onclick="resolveCustomerRescheduleToOriginal_('${escJs(b.id)}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 font-bold">
+                        保留原約，結束申請
                       </button>
                     ` : `
                       <button type="button" onclick="quickApproveBooking('${escJs(b.id)}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700">
@@ -5635,12 +5642,19 @@
       }).join("");
     }
 
-    async function updateBookingStatusToFirestore_(bookingId, newStatus) {
+    function clearCustomerBookingRequestTags_(note) {
+      return String(note || "")
+        .replace(/\[顧客申請(?:改期→|取消)[^\]]*\]/g, "")
+        .replace(/\s{2,}/g, " ")
+        .trim();
+    }
+
+    async function updateBookingStatusToFirestore_(bookingId, newStatus, extraPatch = {}) {
       if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) throw new Error("Firebase 登入狀態已失效，請重新登入");
       const booking = (state.bookings || []).find(b => String(b.id) === String(bookingId));
       if (!booking) throw new Error("找不到這筆預約，請先重新整理資料");
       const before = { ...booking };
-      const patch = { status: String(newStatus || ""), updatedAt: new Date().toISOString() };
+      const patch = { ...(extraPatch || {}), status: String(newStatus || ""), updatedAt: new Date().toISOString() };
       const updated = { ...booking, ...patch };
       // 先更新會員頁資料來源，成功後才更動 Firestore；失敗時保留待審核狀態供重試。
       const mirror = await apiPost({ action: "mirrorBookingToCustomerPortalAdmin", payload: updated });
@@ -5692,6 +5706,36 @@
       }
     }
 
+    async function resolveCustomerRescheduleToOriginal_(bookingId) {
+      if (!acquirePendingBookingActionLock_(bookingId)) return;
+      const booking = (state.bookings || []).find(b => String(b.id) === String(bookingId));
+      if (!booking || String(booking.status || "").trim() !== "改期申請中") {
+        releasePendingBookingActionLock_(bookingId);
+        return showToast("這筆預約已不在改期待審核狀態，請重新同步", true);
+      }
+      const label = `${booking.customerName || "客戶"}｜${booking.date || ""} ${booking.startTime || ""}`;
+      if (!confirm(`確定保留原約並結束改期申請嗎？\n\n${label}\n\n此操作不會更改原日期與時間，會清除改期申請標記，並同步將客戶端狀態改回「已排程」。若要接受客戶希望時段，請改按「編輯希望時段」。`)) {
+        releasePendingBookingActionLock_(bookingId);
+        return;
+      }
+      try {
+        setLoading(true, "保留原約並結束改期申請中...");
+        await updateBookingStatusToFirestore_(bookingId, "尚未到來", {
+          note: clearCustomerBookingRequestTags_(booking.note),
+          customerRequestedDate: "",
+          customerRequestedStartTime: "",
+          customerRequestSyncKey: ""
+        });
+        if (!document.getElementById("reminderModal").classList.contains("hidden")) openReminderModal("pending");
+        showToast("已保留原約並結束改期申請；客戶端已同步為已排程");
+      } catch (err) {
+        showToast(err.message || "操作失敗", true);
+      } finally {
+        setLoading(false);
+        releasePendingBookingActionLock_(bookingId);
+      }
+    }
+
     async function quickApproveBooking(bookingId) {
       if (!acquirePendingBookingActionLock_(bookingId)) return;
       const targetBooking = (state.bookings || []).find(b => String(b.id) === String(bookingId));
@@ -5700,30 +5744,33 @@
         return showToast("找不到這筆預約，請先重新同步", true);
       }
       const currentStatus = String(targetBooking.status || "").trim();
+      if (currentStatus === "改期申請中") {
+        releasePendingBookingActionLock_(bookingId);
+        return showToast("改期申請請按「編輯希望時段」完成核准，或選擇保留原約；不可只改狀態核准", true);
+      }
       const isCancelRequest = currentStatus === "取消申請中";
       const label = `${targetBooking.customerName || "客戶"}｜${targetBooking.date || ""} ${targetBooking.startTime || ""}`;
-      const requestedLabel = currentStatus === "改期申請中" && targetBooking.customerRequestedDate && targetBooking.customerRequestedStartTime
-        ? `\n客戶希望改至：${targetBooking.customerRequestedDate} ${targetBooking.customerRequestedStartTime}`
-        : "";
       const confirmation = isCancelRequest
         ? `確定要「保留原約」嗎？\n\n${label}\n\n此操作會撤回客戶的取消申請，把店家與客戶端狀態都改回「尚未到來」，預約仍有效。`
-        : `確定要核准此預約並排入月曆嗎？\n\n${label}${requestedLabel}\n目前狀態：${currentStatus || "未知"}\n\n改期申請的新時段不會自動套用；如需更改，請先按「編輯時段」。`;
+        : `確定要核准此預約並排入月曆嗎？\n\n${label}\n目前狀態：${currentStatus || "未知"}`;
       if (!confirm(confirmation)) {
         releasePendingBookingActionLock_(bookingId);
         return;
       }
       try {
-        const isRescheduleRequest = currentStatus === "改期申請中";
         setLoading(true, "核准並排入月曆中...");
-        await updateBookingStatusToFirestore_(bookingId, "尚未到來");
+        await updateBookingStatusToFirestore_(bookingId, "尚未到來", isCancelRequest ? {
+          note: clearCustomerBookingRequestTags_(targetBooking.note),
+          customerRequestedDate: "",
+          customerRequestedStartTime: "",
+          customerRequestSyncKey: ""
+        } : {});
         if (!document.getElementById("reminderModal").classList.contains("hidden")) {
           openReminderModal("pending");
         }
         showToast(isCancelRequest
           ? "已撤回取消申請；客戶端狀態已改回已排程"
-          : isRescheduleRequest
-            ? "已核准並同步客戶端狀態；申請的新日期時間尚未套用，請按「編輯時段」確認後儲存"
-            : "已核准並更新預約狀態");
+          : "已核准並更新預約狀態");
       } catch (err) {
         showToast(err.message || "核准失敗", true);
       } finally {
@@ -5746,7 +5793,12 @@
       }
       try {
         setLoading(true, "確認取消該筆預約中...");
-        await updateBookingStatusToFirestore_(bookingId, "已取消");
+        await updateBookingStatusToFirestore_(bookingId, "已取消", {
+          note: clearCustomerBookingRequestTags_(targetBooking.note),
+          customerRequestedDate: "",
+          customerRequestedStartTime: "",
+          customerRequestSyncKey: ""
+        });
         if (!document.getElementById("reminderModal").classList.contains("hidden")) {
           openReminderModal("pending");
         }
@@ -7190,6 +7242,23 @@
 
       const startTimeVal = document.getElementById("bk_startTime").value;
       const endTimeVal = document.getElementById("bk_endTime").value;
+      const isPendingCustomerReschedule = prevStatus === "改期申請中";
+      const scheduleChanged = !!prevBooking && (
+        String(dateStr || "") !== String(prevBooking.date || "") ||
+        String(startTimeVal || "") !== String(prevBooking.startTime || "")
+      );
+      let resolveCustomerReschedule = isPendingCustomerReschedule && newStatus === "尚未到來";
+      if (isPendingCustomerReschedule && scheduleChanged) {
+        if (newStatus !== "尚未到來") {
+          if (newStatus !== "改期申請中") {
+            showToast("改期審核中的預約變更時段時，只能核准改期或取消儲存；其他狀態請使用相應的取消流程", true);
+            return;
+          }
+          if (!confirm(`已變更改期申請中的預約時段。\n\n原時段：${prevBooking.date || ""} ${prevBooking.startTime || ""}\n儲存時段：${dateStr || ""} ${startTimeVal || ""}\n\n按「確定」＝核准這個新時段、結束改期申請，並同步客戶端為「已排程」。按「取消」＝取消本次儲存，維持原預約與改期申請。`)) return;
+          newStatus = "尚未到來";
+        }
+        resolveCustomerReschedule = true;
+      }
       const slotInfo = findAdminBookingSlotConflicts();
       if (slotInfo.invalidRange) {
         showToast("結束時間必須晚於開始時間", true);
@@ -7258,7 +7327,12 @@
         finalPrice: finalPrice,
         payMethod,
         status: newStatus,
-        note: document.getElementById("bk_note").value.trim(),
+        note: resolveCustomerReschedule
+          ? clearCustomerBookingRequestTags_(document.getElementById("bk_note").value.trim())
+          : document.getElementById("bk_note").value.trim(),
+        customerRequestedDate: resolveCustomerReschedule ? "" : String((prevBooking && prevBooking.customerRequestedDate) || ""),
+        customerRequestedStartTime: resolveCustomerReschedule ? "" : String((prevBooking && prevBooking.customerRequestedStartTime) || ""),
+        customerRequestSyncKey: resolveCustomerReschedule ? "" : String((prevBooking && prevBooking.customerRequestSyncKey) || ""),
         // 一般編輯一律不更動完成結算使用的優惠券／套票識別；若需退回請使用獨立流程。
         usedCouponId: isRevertingCompleted ? "" : (prevBooking ? (prevBooking.usedCouponId || "") :
           ((typeof getSelectedBookingCouponIds === "function" ? getSelectedBookingCouponIds() : (document.getElementById("bk_usedCouponId") ? document.getElementById("bk_usedCouponId").value : "")) || "")),
