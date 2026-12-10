@@ -3640,7 +3640,7 @@
         applyAdminSnapshot(res);
         await syncCustomersFromFirestore_();
         await syncCatalogAndBlockedFromFirestore_();
-        await syncInitialBookingsFromFirestore_();
+        await syncInitialBookingsFromFirestore_(forceRefresh);
         if (!silent) showToast(forceRefresh ? "已重整完成" : "已是最新");
       } catch (err) {
         if (!silent) showToast(err.message || "同步失敗", true);
@@ -3987,14 +3987,21 @@
       renderBlockedSlotsTab();
     }
 
-    async function syncInitialBookingsFromFirestore_() {
+    async function syncInitialBookingsFromFirestore_(forceRefresh = false) {
       if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) return;
       const meta = state.snapshotMeta || {};
       const from = String(meta.bookingFrom || "").trim();
       const to = String(meta.bookingTo || "").trim();
       if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return;
+      const key = from + "|" + to;
+      if (!forceRefresh && state.bookingInitialSyncKey === key) return;
       try {
         await replaceBookingsFromFirestoreRange_(from, to);
+        state.bookingInitialSyncKey = key;
+        state.bookingRangeLoaded = state.bookingRangeLoaded || {};
+        state.bookingFirestoreLoaded = state.bookingFirestoreLoaded || {};
+        state.bookingRangeLoaded[key] = true;
+        state.bookingFirestoreLoaded[key] = true;
       } catch (err) {
         console.warn("Firestore 初始預約讀取失敗，保留 Apps Script 快照", err);
       }
@@ -4032,6 +4039,7 @@
         // 全量／首包替換時重設「已補載月份」標記
         state.bookingRangeLoaded = {};
         state.bookingFirestoreLoaded = {};
+        state.bookingInitialSyncKey = "";
       }
       if (Object.prototype.hasOwnProperty.call(snap, "transactions")) state.transactions = snap.transactions || [];
       if (Object.prototype.hasOwnProperty.call(snap, "expenses")) state.expenses = snap.expenses || [];
@@ -5492,16 +5500,27 @@
       }).join("");
     }
 
+    async function updateBookingStatusToFirestore_(bookingId, newStatus) {
+      if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) throw new Error("Firebase 登入狀態已失效，請重新登入");
+      const booking = (state.bookings || []).find(b => String(b.id) === String(bookingId));
+      if (!booking) throw new Error("找不到這筆預約，請先重新整理資料");
+      const before = { ...booking };
+      const patch = { status: String(newStatus || ""), updatedAt: new Date().toISOString() };
+      await fuyuFirebaseDb.collection("bookings").doc(String(booking.id)).set(patch, { merge: true });
+      const updated = { ...booking, ...patch };
+      state.bookings = (state.bookings || []).map(b => String(b.id) === String(booking.id) ? updated : b);
+      await logFirebaseOperation_(newStatus === "已取消" ? "同意取消預約" : "核准預約", `${updated.date || ""} ${updated.startTime || ""} ${updated.customerName || ""}`, before, updated);
+      renderHomeTab();
+      if (state.selectedDate) {
+        try { renderCalendarGrid(); renderDayBookings(); } catch (_) {}
+      }
+      return updated;
+    }
+
     async function quickApproveBooking(bookingId) {
       try {
         setLoading(true, "核准並排入月曆中...");
-        const snap = await apiPost({
-          action: "quickUpdateBookingStatus",
-          password: state.adminPassword,
-          bookingId,
-          newStatus: "尚未到來"
-        });
-        applyAdminSnapshot(snap);
+        await updateBookingStatusToFirestore_(bookingId, "尚未到來");
         if (!document.getElementById("reminderModal").classList.contains("hidden")) {
           openReminderModal("pending");
         }
@@ -5516,13 +5535,7 @@
     async function quickApproveCancelBooking(bookingId) {
       try {
         setLoading(true, "確認取消該筆預約中...");
-        const snap = await apiPost({
-          action: "quickUpdateBookingStatus",
-          password: state.adminPassword,
-          bookingId,
-          newStatus: "已取消"
-        });
-        applyAdminSnapshot(snap);
+        await updateBookingStatusToFirestore_(bookingId, "已取消");
         if (!document.getElementById("reminderModal").classList.contains("hidden")) {
           openReminderModal("pending");
         }
