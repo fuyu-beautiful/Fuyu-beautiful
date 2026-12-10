@@ -6,6 +6,10 @@
   <title>馥語美學｜預約與會員營運系統</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <!-- Firebase 第 1 階段：只初始化 Web SDK，不改變既有 Apps Script 資料流程 -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", sans-serif;
@@ -3061,6 +3065,38 @@
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbzvobWMdW_reX803Sn0lldJZF0VfSVkr0tWI1oDAr8urJK3hZ0964mAcxqaq1W27VA-Jg/exec";
+
+    // Firebase 第 1 階段：初始化與既有 Apps Script 並存。
+    // 目前不讀寫任何 Firebase 資料，避免影響正式系統。
+    const FUYU_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAP2Ic0J2FFilB4w9lnsR8XWeh3Aqghvpw",
+      authDomain: "fuyu-bded0.firebaseapp.com",
+      projectId: "fuyu-bded0",
+      storageBucket: "fuyu-bded0.firebasestorage.app",
+      messagingSenderId: "490747794171",
+      appId: "1:490747794171:web:f71852f325e33cb69e165e",
+      measurementId: "G-X7ZWRLGJ41"
+    };
+    let fuyuFirebaseApp = null;
+    let fuyuFirebaseDb = null;
+    let fuyuFirebaseAuth = null;
+    try {
+      if (window.firebase && !firebase.apps.length) {
+        fuyuFirebaseApp = firebase.initializeApp(FUYU_FIREBASE_CONFIG);
+      } else if (window.firebase) {
+        fuyuFirebaseApp = firebase.app();
+      }
+      if (fuyuFirebaseApp) {
+        fuyuFirebaseDb = firebase.firestore();
+        fuyuFirebaseAuth = firebase.auth();
+        window.fuyuFirebase = { app: fuyuFirebaseApp, db: fuyuFirebaseDb, auth: fuyuFirebaseAuth, ready: true };
+        console.info("[Firebase] Web SDK 初始化成功；目前仍使用 Apps Script 讀寫正式資料");
+      }
+    } catch (firebaseErr) {
+      window.fuyuFirebase = { ready: false, error: String(firebaseErr && firebaseErr.message || firebaseErr) };
+      console.error("[Firebase] 初始化失敗", firebaseErr);
+    }
+
     const ADMIN_LOCAL_CACHE_KEY = "fuyu_admin_snapshot_cache_v4";
     const SALON_OPEN_MIN_DEFAULT = 10 * 60;
     const SALON_CLOSE_MIN_DEFAULT = 21 * 60;
