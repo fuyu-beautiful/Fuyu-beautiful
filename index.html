@@ -2401,7 +2401,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <div>
             <label class="block font-bold text-[#4a382f] mb-1">預約日期 *</label>
-            <input type="date" id="bk_date" required onchange="recalcAdminBookingFromSelectedItems(false); checkBookingBlockedConflict()" class="w-full px-2.5 py-2 rounded-xl border border-[#decbb9] bg-white" />
+            <input type="date" id="bk_date" required onchange="recalcAdminBookingFromSelectedItems(false); handleBookingDateChange()" class="w-full px-2.5 py-2 rounded-xl border border-[#decbb9] bg-white" />
           </div>
           <div>
             <label class="block font-bold text-[#4a382f] mb-1">開始時間 *</label>
@@ -3104,6 +3104,13 @@
     const ADMIN_LOCAL_CACHE_KEY = "fuyu_admin_snapshot_cache_v4";
     const LOGIN_READ_API_ACTIONS_ = new Set(["verifyAdminAndLoadAll", "getAdminDeltaSync", "loadPendingBookingRequestsAdmin", "loadAdminBookingsRangeAdmin"]);
     let loginReadDiagnostics_ = null;
+    const adminFirestoreLoaded_ = { customers: false, catalog: false, blockedSlots: false };
+    const adminFirestorePromises_ = { customers: null, catalog: null, blockedSlots: null };
+    const blockedDateReadPromises_ = {};
+    let blockedDateLoadingGeneration_ = 0;
+    let adminFirestoreSessionGeneration_ = 0;
+    let managementSubTabGeneration_ = 0;
+    let managementSubTabLoadCount_ = 0;
     function loginPerfNow_() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
     function beginLoginReadDiagnostics_() {
       loginReadDiagnostics_ = { startedAt: loginPerfNow_(), startedWall: new Date().toISOString(), events: [], server: null };
@@ -3536,31 +3543,7 @@
       `).join("");
     }
 
-    /* ==================== 後台本地快取與最後同步時間 ==================== */
-    function saveAdminLocalCache(snap) {
-      try {
-        localStorage.setItem(ADMIN_LOCAL_CACHE_KEY, JSON.stringify({
-          savedAt: Date.now(),
-          lastSyncAt: state.lastSyncAt,
-          snapshot: snap
-        }));
-      } catch (_) {}
-    }
-
-    function loadAdminLocalCache() {
-      try {
-        const raw = localStorage.getItem(ADMIN_LOCAL_CACHE_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (!parsed || !parsed.snapshot) return null;
-        // 超過 12 小時視為過期
-        if (Date.now() - (parsed.savedAt || 0) > 12 * 3600 * 1000) return null;
-        return parsed;
-      } catch (_) {
-        return null;
-      }
-    }
-
+    /* ==================== 後台最後同步時間 ==================== */
     function updateLastSyncDisplay(label) {
       state.lastSyncAt = label || formatNowTimeStr();
       state.lastSyncEpoch = Date.now();
@@ -3707,11 +3690,7 @@
       state.adminPassword = "";
       sessionStorage.removeItem("fuyu_admin_pass");
       await measureLoginStage_("套用管理員快照", async () => applyAdminSnapshot(snap));
-      await Promise.all([
-        measureLoginStage_("Firestore 會員同步", () => syncCustomersFromFirestore_()),
-        measureLoginStage_("Firestore 價目與禁約同步", () => syncCatalogAndBlockedFromFirestore_()),
-        measureLoginStage_("Firestore 預約日期區間同步", () => syncInitialBookingsFromFirestore_())
-      ]);
+      await measureLoginStage_("Firestore 預約日期區間同步", () => syncInitialBookingsFromFirestore_());
         await measureLoginStage_("待審核申請載入", () => syncPendingBookingRequestsToFirestore_(Array.isArray(snap && snap.pendingRequests) ? snap.pendingRequests : undefined));
       document.getElementById("adminLoginPage").classList.add("hidden");
       document.getElementById("customerView").classList.add("hidden");
@@ -3749,11 +3728,11 @@
           return;
         }
         applyAdminSnapshot(res);
-        await Promise.all([
-          syncCustomersFromFirestore_(),
-          syncCatalogAndBlockedFromFirestore_(),
-          syncInitialBookingsFromFirestore_(forceRefresh)
-        ]);
+        const syncTasks = [syncInitialBookingsFromFirestore_(forceRefresh)];
+        if (adminFirestoreLoaded_.customers) syncTasks.push(syncCustomersFromFirestore_(true));
+        if (adminFirestoreLoaded_.catalog) syncTasks.push(syncCatalogFromFirestore_(true));
+        if (adminFirestoreLoaded_.blockedSlots) syncTasks.push(syncBlockedSlotsFromFirestore_(true));
+        await Promise.all(syncTasks);
         const requestSync = await syncPendingBookingRequestsToFirestore_(Array.isArray(res && res.pendingRequests) ? res.pendingRequests : undefined);
         if (!silent) {
           if (requestSync.failed) showToast("一般資料已更新，但客戶異動申請同步失敗；請確認 Apps Script 已更新部署", true);
@@ -3773,6 +3752,8 @@
       state.adminFirebaseUser = null;
       state.adminPassword = "";
       state.dataVersion = "";
+      adminFirestoreSessionGeneration_++;
+      Object.keys(adminFirestoreLoaded_).forEach(key => { adminFirestoreLoaded_[key] = false; adminFirestorePromises_[key] = null; });
       sessionStorage.removeItem("fuyu_admin_pass");
       try { localStorage.removeItem(ADMIN_LOCAL_CACHE_KEY); } catch (_) {}
       if (document.getElementById("adminEmailInput")) document.getElementById("adminEmailInput").value = "";
@@ -3885,23 +3866,24 @@
 
     async function ensureBookingsForDate(dateStr, silent) {
       const d = String(dateStr || "").trim();
-      if (!d || (!state.adminPassword && !state.adminFirebaseUser)) return;
-      if (isDateInSnapshotWindow(d)) return;
+      if (!d || (!state.adminPassword && !state.adminFirebaseUser)) return false;
+      if (!state.bookingsFirestoreReady && isDateInSnapshotWindow(d)) return true;
       // 載入該日所在月份整月
       const ym = d.slice(0, 7);
       const from = ym + "-01";
       const lastDay = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
       const to = ym + "-" + String(lastDay).padStart(2, "0");
       const key = from + "|" + to;
-      if (state.bookingRangeLoaded && state.bookingRangeLoaded[key]) return;
+      if (state.bookingRangeLoaded && state.bookingRangeLoaded[key]) return true;
       state.bookingFirestoreLoaded = state.bookingFirestoreLoaded || {};
-      if (state.bookingFirestoreLoaded[key]) return;
+      if (state.bookingFirestoreLoaded[key]) return true;
       try {
         if (!silent) setLoading(true, "載入該月歷史預約...");
         let loadedFromFirestore = false;
         try {
           const firestoreRows = await loadBookingsFromFirestoreRange_(from, to);
-          mergeBookingsIntoState(firestoreRows);
+          const keep = (state.bookings || []).filter(b => String(b.date || "") < from || String(b.date || "") > to);
+          state.bookings = keep.concat(firestoreRows);
           loadedFromFirestore = true;
         } catch (firestoreErr) {
           console.warn("Firestore 預約讀取失敗，改用 Apps Script fallback", firestoreErr);
@@ -3911,7 +3893,9 @@
             rangeFrom: from,
             rangeTo: to
           });
-          mergeBookingsIntoState(res.bookings || []);
+          const fallbackRows = Array.isArray(res.bookings) ? res.bookings : [];
+          const keepFallback = (state.bookings || []).filter(b => String(b.date || "") < from || String(b.date || "") > to);
+          state.bookings = keepFallback.concat(fallbackRows);
         }
         if (!state.bookingRangeLoaded) state.bookingRangeLoaded = {};
         state.bookingRangeLoaded[key] = true;
@@ -3921,8 +3905,10 @@
           if (!state.snapshotMeta.bookingFrom || from < state.snapshotMeta.bookingFrom) state.snapshotMeta.bookingFrom = from;
           if (!state.snapshotMeta.bookingTo || to > state.snapshotMeta.bookingTo) state.snapshotMeta.bookingTo = to;
         }
+        return true;
       } catch (err) {
         if (!silent) showToast(err.message || "載入歷史預約失敗", true);
+        return false;
       } finally {
         if (!silent) setLoading(false);
       }
@@ -3977,7 +3963,24 @@
       }
     }
 
-    async function syncCustomersFromFirestore_() {
+    async function ensureAdminFirestoreLoaded_(key, loader, forceRefresh = false) {
+      if (!fuyuFirebaseDb || !state.isAdmin) throw new Error("Firebase 管理員連線尚未就緒，請重新登入後再試");
+      if (!forceRefresh && adminFirestoreLoaded_[key]) return;
+      if (adminFirestorePromises_[key]) return adminFirestorePromises_[key];
+      const generation = adminFirestoreSessionGeneration_;
+      const promise = Promise.resolve().then(loader).then((result) => {
+        if (generation === adminFirestoreSessionGeneration_ && state.isAdmin) adminFirestoreLoaded_[key] = true;
+        return result;
+      }).finally(() => { if (adminFirestorePromises_[key] === promise) adminFirestorePromises_[key] = null; });
+      adminFirestorePromises_[key] = promise;
+      return promise;
+    }
+
+    function syncCustomersFromFirestore_(forceRefresh = false) {
+      return ensureAdminFirestoreLoaded_("customers", loadCustomersFromFirestore_, forceRefresh);
+    }
+
+    async function loadCustomersFromFirestore_() {
       if (!fuyuFirebaseDb || !state.isAdmin) return;
       const sheetCustomers = Array.isArray(state.customers) ? state.customers.slice() : [];
       const ref = fuyuFirebaseDb.collection("customers");
@@ -4061,14 +4064,13 @@
         }});
       } catch (err) { console.warn("Firebase 設定操作紀錄寫入失敗", err); }
     }
-    async function syncCatalogAndBlockedFromFirestore_() {
+    function syncCatalogFromFirestore_(forceRefresh = false) {
+      return ensureAdminFirestoreLoaded_("catalog", loadCatalogFromFirestore_, forceRefresh);
+    }
+    async function loadCatalogFromFirestore_() {
       if (!fuyuFirebaseDb || !state.isAdmin) return;
       const catRef = fuyuFirebaseDb.collection("catalog");
-      const blkRef = fuyuFirebaseDb.collection("blockedSlots");
-      const [catSnap, blkSnap] = await Promise.all([
-        measureLoginRead_("catalog.collection.get", () => catRef.get()),
-        measureLoginRead_("blockedSlots.collection.get", () => blkRef.get())
-      ]);
+      const catSnap = await measureLoginRead_("catalog.collection.get", () => catRef.get());
       if (catSnap.empty) {
         state.catalog = (state.catalog || []).map(item => normalizeCatalogForFirestore_(item));
         if (state.catalog.length) {
@@ -4079,6 +4081,15 @@
       } else {
         state.catalog = []; catSnap.forEach(doc => state.catalog.push({ id: doc.id, ...doc.data() }));
       }
+      renderCatalogTab();
+    }
+    function syncBlockedSlotsFromFirestore_(forceRefresh = false) {
+      return ensureAdminFirestoreLoaded_("blockedSlots", loadBlockedSlotsFromFirestore_, forceRefresh);
+    }
+    async function loadBlockedSlotsFromFirestore_() {
+      if (!fuyuFirebaseDb || !state.isAdmin) return;
+      const blkRef = fuyuFirebaseDb.collection("blockedSlots");
+      const blkSnap = await measureLoginRead_("blockedSlots.collection.get", () => blkRef.get());
       if (blkSnap.empty) {
         state.blockedSlots = (state.blockedSlots || []).map(item => normalizeBlockedForFirestore_(item));
         if (state.blockedSlots.length) {
@@ -4089,7 +4100,62 @@
       } else {
         state.blockedSlots = []; blkSnap.forEach(doc => state.blockedSlots.push({ id: doc.id, ...doc.data() }));
       }
-      renderCatalogTab(); renderBlockedSlotsTab();
+      renderBlockedSlotsTab();
+    }
+    async function refreshBlockedSlotsForDate_(dateStr) {
+      const date = String(dateStr || "").trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("請先選擇有效預約日期");
+      if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) throw new Error("Firebase 尚未登入");
+      if (blockedDateReadPromises_[date]) return blockedDateReadPromises_[date];
+      const promise = (async () => {
+        const loadingGeneration = ++blockedDateLoadingGeneration_;
+        setLoading(true, "確認當日最新禁約時段...");
+        try {
+          const snap = await fuyuFirebaseDb.collection("blockedSlots").where("date", "==", date).get();
+          const rows = [];
+          snap.forEach(doc => rows.push({ id: doc.id, ...doc.data() }));
+          const legacyRows = (state.blockedSlots || []).filter(item => String(item.date || "") === date);
+          if (!rows.length && legacyRows.length) {
+            // 只有日期查無資料但快照有舊列時，額外確認集合是否完全空白；全空時沿用既有相容播種。
+            const allSlots = await fuyuFirebaseDb.collection("blockedSlots").get();
+            if (allSlots.empty) {
+              const normalizedSlots = (state.blockedSlots || []).map(item => normalizeBlockedForFirestore_(item));
+              if (normalizedSlots.length) {
+                const batch = fuyuFirebaseDb.batch();
+                normalizedSlots.forEach(item => { if (item.id) batch.set(fuyuFirebaseDb.collection("blockedSlots").doc(item.id), item, { merge: true }); });
+                await batch.commit();
+              }
+              state.blockedSlots = normalizedSlots;
+              normalizedSlots.filter(item => String(item.date || "") === date).forEach(item => rows.push(item));
+            }
+          }
+          // 日期查詢結果為準，可清除別人已刪除的快照列；空集合則已先以快照相容播種。
+          state.blockedSlots = (state.blockedSlots || []).filter(item => String(item.date || "") !== date).concat(rows);
+          return rows;
+        } finally { if (loadingGeneration === blockedDateLoadingGeneration_) setLoading(false); }
+      })();
+      blockedDateReadPromises_[date] = promise;
+      try { return await promise; }
+      finally { if (blockedDateReadPromises_[date] === promise) delete blockedDateReadPromises_[date]; }
+    }
+    async function requireAdminFirestoreData_(keys, loadingText, forceRefresh = true) {
+      const needed = (keys || []).filter(key => forceRefresh || !adminFirestoreLoaded_[key]);
+      if (!needed.length) return true;
+      setLoading(true, loadingText || "載入必要資料...");
+      const loaders = {
+        customers: syncCustomersFromFirestore_,
+        catalog: syncCatalogFromFirestore_,
+        blockedSlots: syncBlockedSlotsFromFirestore_
+      };
+      try {
+        await Promise.all(needed.map(key => loaders[key] ? loaders[key](forceRefresh) : Promise.resolve()));
+        return true;
+      } catch (err) {
+        showToast(err.message || "必要資料載入失敗，請稍後重試", true);
+        return false;
+      } finally {
+        setLoading(false);
+      }
     }
     async function saveCatalogToFirestore_(item) {
       const x = normalizeCatalogForFirestore_(item);
@@ -4124,10 +4190,11 @@
     async function syncInitialBookingsFromFirestore_(forceRefresh = false) {
       if (!state.bookingsFirestoreReady) return;
       if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) return;
-      const meta = state.snapshotMeta || {};
-      const from = String(meta.bookingFrom || "").trim();
-      const to = String(meta.bookingTo || "").trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return;
+      const ym = String(state.selectedDate || formatTodayStr()).slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(ym)) return;
+      const from = ym + "-01";
+      const lastDay = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
+      const to = ym + "-" + String(lastDay).padStart(2, "0");
       const key = from + "|" + to;
       if (!forceRefresh && state.bookingInitialSyncKey === key) return;
       try {
@@ -4235,7 +4302,6 @@
 
       if (!fromLocalCache) {
         updateLastSyncDisplay(formatNowTimeStr());
-        saveAdminLocalCache(snap);
       }
 
       populateFinanceYearPicker();
@@ -4355,7 +4421,13 @@
       return true;
     }
 
-    function switchAdminTab(tabName) {
+    async function switchAdminTab(tabName) {
+      if (["customers", "coupons"].includes(tabName)) {
+        setLoading(true, "載入會員資料...");
+        try { await syncCustomersFromFirestore_(true); }
+        catch (err) { showToast(err.message || "載入會員資料失敗", true); return; }
+        finally { setLoading(false); }
+      }
       const tabs = ["home", "dashboard", "customers", "coupons", "finance", "management"];
       tabs.forEach(t => {
         document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tabName);
@@ -4461,7 +4533,22 @@
       const el=document.getElementById("managementSavedState");
       if(el){el.textContent="✓ 設定已同步";el.classList.remove("dirty");}
     }
-    function switchManagementSubTab(sub) {
+    async function switchManagementSubTab(sub) {
+      const generation = ++managementSubTabGeneration_;
+      const loader = sub === "catalog" ? syncCatalogFromFirestore_
+        : sub === "blocked" ? syncBlockedSlotsFromFirestore_
+        : sub === "tags" ? syncCustomersFromFirestore_ : null;
+      if (loader) {
+        managementSubTabLoadCount_++;
+        setLoading(true, sub === "catalog" ? "載入價目資料..." : sub === "blocked" ? "載入禁約資料..." : "載入會員資料...");
+        try { await loader(true); }
+        catch (err) { if (generation === managementSubTabGeneration_) showToast(err.message || "載入管理資料失敗", true); return; }
+        finally {
+          managementSubTabLoadCount_ = Math.max(0, managementSubTabLoadCount_ - 1);
+          if (!managementSubTabLoadCount_) setLoading(false);
+        }
+      }
+      if (generation !== managementSubTabGeneration_) return;
       // 管理分頁：價目／禁約／前台顯示／諮詢表／標籤庫／操作紀錄
       const groupFor={catalog:"product",pkgcat:"product",blocked:"booking",settings:"booking",consult:"member",tags:"member",logs:"audit",reports:"audit"};
       const activeGroup=groupFor[sub]||"product";
@@ -5743,7 +5830,7 @@
       if (state.pendingBookingActionIds) delete state.pendingBookingActionIds[String(bookingId || "")];
     }
 
-    function confirmEditPendingBooking(bookingId) {
+    async function confirmEditPendingBooking(bookingId) {
       const booking = (state.bookings || []).find(b => String(b.id) === String(bookingId));
       if (!booking) return showToast("找不到這筆預約，請先重新同步", true);
       const label = `${booking.customerName || "客戶"}｜${booking.date || ""} ${booking.startTime || ""}`;
@@ -5753,11 +5840,13 @@
       const requestedLabel = requestedDate && requestedStartTime ? `\n客戶希望改至：${requestedDate} ${requestedStartTime}` : "";
       if (!confirm(`即將編輯 ${label}。${requestedLabel}\n\n請確認預約日期／時間。改期申請的新時段會先預填，仍請核對時段是否可用；單純打開編輯視窗不會核准或取消申請。繼續嗎？`)) return;
       closeReminderModal();
-      openBookingModalById(String(bookingId));
+      const opened = await openBookingModalById(String(bookingId));
+      if (!opened) return;
       if (isRescheduleRequest && requestedDate && requestedStartTime) {
         document.getElementById("bk_date").value = requestedDate;
         document.getElementById("bk_startTime").value = requestedStartTime;
         recalcAdminBookingFromSelectedItems(false);
+        await handleBookingDateChange();
       }
     }
 
@@ -6385,7 +6474,8 @@
     }
 
 
-    function openBookingModal(prefillDate = null, prefillCustomerId = "") {
+    async function openBookingModal(prefillDate = null, prefillCustomerId = "") {
+      if (!await requireAdminFirestoreData_(["customers", "catalog"], "載入預約表單所需資料...", true)) return;
       document.getElementById("bk_id").value = "";
       const _pkgH = document.getElementById("bk_packageId"); if (_pkgH) _pkgH.value = "";
       state.selectedBookingCouponIds = [];
@@ -6399,6 +6489,12 @@
 
       document.getElementById("bk_customerName").value = cust ? cust.name : "";
       document.getElementById("bk_date").value = prefillDate || state.selectedDate || formatTodayStr();
+      if (!await ensureBookingsForDate(document.getElementById("bk_date").value, true)) {
+        showToast("無法載入目標月份預約，無法開啟預約表單", true);
+        return;
+      }
+      try { await refreshBlockedSlotsForDate_(document.getElementById("bk_date").value); }
+      catch (err) { showToast(err.message || "載入當日禁約資料失敗", true); return; }
       document.getElementById("bk_startTime").value = "11:00";
       document.getElementById("bk_duration").value = 60;
       document.getElementById("bk_service").value = "";
@@ -6451,15 +6547,28 @@
       });
       return ids;
     }
-    function openBookingModalById(bookingId) {
-      const b = state.bookings.find(x => String(x.id) === String(bookingId));
-      if (!b) return;
+    async function openBookingModalById(bookingId) {
+      if (!await requireAdminFirestoreData_(["customers", "catalog"], "載入預約表單所需資料...", true)) return false;
+      const initialBooking = (state.bookings || []).find(x => String(x.id) === String(bookingId));
+      if (!initialBooking) return false;
+      const initialDate = String(initialBooking.date || state.selectedDate || "");
+      if (!await ensureBookingsForDate(initialDate, true)) {
+        showToast("無法載入目標月份預約，無法開啟編輯視窗", true);
+        return false;
+      }
+      const b = (state.bookings || []).find(x => String(x.id) === String(bookingId));
+      if (!b) {
+        showToast("此預約在重新載入後已不存在或已移至其他月份，請重新同步", true);
+        return false;
+      }
       document.getElementById("bk_id").value = b.id;
       document.getElementById("bookingModalTitle").textContent = b.status === "待審核" ? "審批與修改預約" : "編輯預約";
       document.getElementById("bk_deleteBtn").classList.remove("hidden");
       document.getElementById("bk_memberSearch").value = "";
       document.getElementById("bk_customerName").value = b.customerName || "";
       document.getElementById("bk_date").value = b.date || state.selectedDate;
+      try { await refreshBlockedSlotsForDate_(document.getElementById("bk_date").value); }
+      catch (err) { showToast(err.message || "載入當日禁約資料失敗", true); return false; }
       document.getElementById("bk_startTime").value = b.startTime || "11:00";
       document.getElementById("bk_duration").value = safeNumber(b.duration, 60);
       document.getElementById("bk_endTime").value = b.endTime || "";
@@ -6575,6 +6684,7 @@
       checkBookingBlockedConflict();
       setBookingModalMode("edit");
       document.getElementById("bookingModal").classList.remove("hidden");
+      return true;
     }
 
     function renderBookingModalRiskBadges(customerId) {
@@ -7193,6 +7303,19 @@
       return { blocked, overlaps, invalidRange, startMin, endMin };
     }
 
+    async function handleBookingDateChange() {
+      const dateStr = document.getElementById("bk_date").value;
+      try {
+        if (!await ensureBookingsForDate(dateStr, true)) throw new Error("無法載入目標月份預約，已停止衝突檢查");
+        await refreshBlockedSlotsForDate_(dateStr);
+      } catch (err) {
+        showToast(err.message || "無法載入當日禁約／預約資料", true);
+        return false;
+      }
+      checkBookingBlockedConflict();
+      return true;
+    }
+
     function checkBookingBlockedConflict() {
       const alertBox = document.getElementById("bk_blockedConflictAlert");
       if (!alertBox) return;
@@ -7228,6 +7351,10 @@
 
     async function handleSaveBooking(e) {
       e.preventDefault();
+      if (state.bookingSaveInProgress) {
+        showToast("預約仍在檢查或儲存中，請勿重複送出", false, "info");
+        return;
+      }
       const bookingId = document.getElementById("bk_id").value || "";
       const prevBooking = bookingId ? state.bookings.find(x => String(x.id) === String(bookingId)) : null;
       const prevStatus = prevBooking ? String(prevBooking.status || "").trim() : "";
@@ -7314,6 +7441,14 @@
         }
         resolveCustomerReschedule = true;
       }
+      const btn = document.getElementById("bk_submitBtn");
+      state.bookingSaveInProgress = true;
+      setButtonBusy(btn, true, "確認預約時段...");
+      try {
+      try {
+        if (!await ensureBookingsForDate(dateStr, true)) throw new Error("無法載入目標月份預約，未送出預約");
+        await refreshBlockedSlotsForDate_(dateStr);
+      } catch (err) { showToast(err.message || "無法確認最新禁約／預約資料，未送出預約", true); return; }
       const slotInfo = findAdminBookingSlotConflicts();
       if (slotInfo.invalidRange) {
         showToast("結束時間必須晚於開始時間", true);
@@ -7394,7 +7529,6 @@
         usedPackageId: isRevertingCompleted ? "" : pkgIdVal,
         forceBlocked
       };
-      const btn = document.getElementById("bk_submitBtn");
       try {
         setButtonBusy(btn, true, "儲存中...");
         setLoading(true, "儲存預約中...");
@@ -7416,6 +7550,10 @@
       } finally {
         setButtonBusy(btn, false);
         setLoading(false);
+      }
+      } finally {
+        state.bookingSaveInProgress = false;
+        setButtonBusy(btn, false);
       }
     }
 
@@ -7889,7 +8027,8 @@
       renderCustomerEditTagPills();
     }
 
-    function openCustomerEditModal(customerId = "") {
+    async function openCustomerEditModal(customerId = "") {
+      if (!await requireAdminFirestoreData_(["customers"], "載入會員資料...")) return;
       const cust = customerId ? state.customers.find(c => String(c.id) === String(customerId)) : null;
       if (!cust) {
         showToast("後台已關閉手動新增會員。請請客人從官方 LINE 開啟會員頁完成諮詢表", true);
@@ -8309,7 +8448,8 @@
       }
     }
 
-    function openPackageModal(customerId, customerName = "", packageId = "") {
+    async function openPackageModal(customerId, customerName = "", packageId = "") {
+      if (!await requireAdminFirestoreData_(["customers"], "載入會員資料...")) return;
       const cust = state.customers.find(c => String(c.id) === String(customerId));
       const cname = customerName || (cust ? cust.name : customerId);
       document.getElementById("pkg_customerId").value = customerId;
@@ -8523,7 +8663,8 @@
       return "member-tx-neutral";
     }
 
-    function openCustomerDetailModal(customerId, activityReady) {
+    async function openCustomerDetailModal(customerId, activityReady) {
+      if (!await requireAdminFirestoreData_(["customers"], "載入會員資料...", !activityReady)) return;
       const cust = state.customers.find(c => String(c.id) === String(customerId));
       if (!cust) return;
       if (!activityReady && !(state.customerActivityLoaded && state.customerActivityLoaded[String(customerId)])) { loadCustomerActivity_(customerId); }
@@ -9035,7 +9176,8 @@
     }
 
     /* ==================== 儲值／退儲值／轉移彈窗 ==================== */
-    function openTopUpModal(customerId, mode = "topup") {
+    async function openTopUpModal(customerId, mode = "topup") {
+      if (!await requireAdminFirestoreData_(["customers"], "載入會員資料...")) return;
       const cust = state.customers.find(c => String(c.id) === String(customerId));
       if (!cust) return;
       const box = document.getElementById("topUpModalContent");
@@ -9407,7 +9549,8 @@
       }
     }
 
-    function openIssueCouponModal(prefillCustomerId = "", prefillType = "自訂優惠") {
+    async function openIssueCouponModal(prefillCustomerId = "", prefillType = "自訂優惠") {
+      if (!await requireAdminFirestoreData_(["customers"], "載入會員資料...")) return;
       document.getElementById("ic_targetMode").value = "single";
       document.getElementById("ic_memberSearch").value = "";
       document.getElementById("ic_type").value = prefillType;
@@ -10940,7 +11083,8 @@
       `).join("");
     }
 
-    function openBlockedModal(prefillDate = null) {
+    async function openBlockedModal(prefillDate = null) {
+      if (!await requireAdminFirestoreData_(["blockedSlots"], "載入禁約資料...")) return;
       document.getElementById("blk_date").value = prefillDate || state.selectedDate || formatTodayStr();
       document.getElementById("blk_fullDay").checked = false;
       document.getElementById("blk_startTime").value = "09:00";
@@ -12318,7 +12462,21 @@
         if (res.cid) state.portalCid = res.cid;
         document.getElementById("cb_note").value = "";
         state.selectedCustomerServiceIds = [];
-        await loadCustomerPortalData();
+        if (!state.portalData) state.portalData = {};
+        const optimisticBooking = {
+          id: String(res.bookingId || ("LOCAL-" + Date.now())),
+          customerId: String(res.cid || state.portalCid || ""),
+          customerName: custName,
+          date: payload.date,
+          startTime: payload.startTime,
+          duration: payload.totalDuration,
+          service: payload.servicesText,
+          finalPrice: payload.totalPrice,
+          status: "待審核",
+          note: payload.note
+        };
+        state.portalData.bookings = [optimisticBooking].concat((state.portalData.bookings || []).filter(b => String(b.id) !== optimisticBooking.id));
+        renderCustomerPortalView();
         showToast("預約申請已送出！待店家審核確認後將為您排入行程");
       } catch (err) {
         // 若剛好被其他客人搶先一步約走，自動重新載入最新空檔
@@ -12402,7 +12560,7 @@
       try {
         setButtonBusy(btn, true, "送出中...");
         setLoading(true, "送出預約異動申請中...");
-        await apiPost({
+        const changeResult = await apiPost({
           action: "requestCustomerBookingChange",
           payload: {
             bookingId,
@@ -12415,7 +12573,13 @@
           }
         });
         closeCustChangeBookingModal();
-        await loadCustomerPortalData();
+        const currentBooking = (state.portalData && state.portalData.bookings || []).find(b => String(b.id) === String(bookingId));
+        if (currentBooking) {
+          currentBooking.status = String(changeResult.status || (requestType === "reschedule" ? "改期申請中" : "取消申請中"));
+          renderCustomerPortalView();
+        } else {
+          await loadCustomerPortalData();
+        }
         const titleEl = document.getElementById("custChangeResultTitle");
         const bodyEl = document.getElementById("custChangeResultBody");
         if (titleEl) titleEl.textContent = requestType === "reschedule" ? "改期申請已送出" : "取消申請已送出";
