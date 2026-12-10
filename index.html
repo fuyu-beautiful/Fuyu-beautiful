@@ -4042,13 +4042,13 @@
     }
 
     function bookingRequestSyncKey_(request) {
-      const raw = [request.bookingId, request.status, request.note, request.date, request.startTime].join("\u001f");
+      const raw = [request.bookingId, request.status, request.note, request.date, request.startTime, request.requestedDate, request.requestedStartTime].join("\u001f");
       let hash = 2166136261;
       for (let i = 0; i < raw.length; i++) {
         hash ^= raw.charCodeAt(i);
         hash = Math.imul(hash, 16777619);
       }
-      return "CRQ1-" + (hash >>> 0).toString(36);
+      return "CRQ2-" + (hash >>> 0).toString(36);
     }
 
     // 只同步 Apps Script 回傳的少量待審核列；逐筆交易避免把已核准狀態覆寫回舊申請。
@@ -4080,15 +4080,23 @@
             const current = doc.data() || {};
             const currentStatus = String(current.status || "").trim();
             const currentNote = String(current.note || "");
-            if (String(current.customerRequestSyncKey || "") === syncKey && currentStatus === targetStatus && currentNote === String(request.note || "")) return null;
+            const requestedDate = targetStatus === "改期申請中" ? String(request.requestedDate || "") : "";
+            const requestedStartTime = targetStatus === "改期申請中" ? String(request.requestedStartTime || "") : "";
+            const currentRequestedDate = String(current.customerRequestedDate || "");
+            const currentRequestedStartTime = String(current.customerRequestedStartTime || "");
+            if (String(current.customerRequestSyncKey || "") === syncKey && currentStatus === targetStatus && currentNote === String(request.note || "") && currentRequestedDate === requestedDate && currentRequestedStartTime === requestedStartTime) return null;
             const mayApply = ["尚未到來", "待審核", "改期申請中", "取消申請中"].indexOf(currentStatus) !== -1;
             if (!mayApply) return null;
 
             const note = String(request.note || "");
-            const patch = { customerRequestSyncKey: syncKey };
+            const patch = {
+              customerRequestSyncKey: syncKey,
+              customerRequestedDate: requestedDate,
+              customerRequestedStartTime: requestedStartTime
+            };
             if (currentStatus !== targetStatus) patch.status = targetStatus;
             if (currentNote !== note) patch.note = note;
-            if (patch.status || Object.prototype.hasOwnProperty.call(patch, "note")) patch.updatedAt = new Date().toISOString();
+            if (currentStatus !== targetStatus || currentNote !== note || currentRequestedDate !== requestedDate || currentRequestedStartTime !== requestedStartTime) patch.updatedAt = new Date().toISOString();
             transaction.set(ref, patch, { merge: true });
             return { id, ...current, ...patch };
           });
@@ -4972,15 +4980,18 @@
                 const st = String(b.status || "").trim();
                 const isCancelReq = st === "取消申請中";
                 const isReschedReq = st === "改期申請中";
+                const requestedDate = String(b.customerRequestedDate || "").trim();
+                const requestedStartTime = String(b.customerRequestedStartTime || "").trim();
                 const cardCls = isCancelReq ? "bg-rose-50 border-rose-200" : isReschedReq ? "bg-sky-50 border-sky-200" : "bg-[#fffbeb] border-[#fde68a]";
                 return `
                 <div class="p-3 rounded-xl border ${cardCls} flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <div class="flex flex-wrap items-center gap-1.5">
                       <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isCancelReq ? "bg-rose-600 text-white" : isReschedReq ? "bg-sky-600 text-white" : "bg-amber-600 text-white"}">${esc(st)}</span>
-                      <span class="font-bold text-sm text-[#3a2a22]">${esc(b.date)} ${esc(b.startTime)} · ${esc(b.customerName)}</span>
+                      <span class="font-bold text-sm text-[#3a2a22]">${isReschedReq ? "原預約：" : "預約："}${esc(b.date)} ${esc(b.startTime)} · ${esc(b.customerName)}</span>
                     </div>
                     <div class="text-[#5c4638] mt-1">${esc(b.service || "未指定項目")}${b.note ? `（${esc(b.note)}）` : ""}</div>
+                    ${isReschedReq ? `<div class="mt-1 font-extrabold text-sky-800">客戶希望改至：${requestedDate && requestedStartTime ? `${esc(requestedDate)} ${esc(requestedStartTime)}` : "未讀取到申請時段，請重新同步"}</div>` : ""}
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
                     ${isCancelReq ? `
@@ -5667,9 +5678,18 @@
       const booking = (state.bookings || []).find(b => String(b.id) === String(bookingId));
       if (!booking) return showToast("找不到這筆預約，請先重新同步", true);
       const label = `${booking.customerName || "客戶"}｜${booking.date || ""} ${booking.startTime || ""}`;
-      if (!confirm(`即將編輯 ${label}。\n\n請確認要修改預約日期／時間；單純打開編輯視窗不會核准或取消申請。繼續嗎？`)) return;
+      const isRescheduleRequest = String(booking.status || "").trim() === "改期申請中";
+      const requestedDate = String(booking.customerRequestedDate || "").trim();
+      const requestedStartTime = String(booking.customerRequestedStartTime || "").trim();
+      const requestedLabel = requestedDate && requestedStartTime ? `\n客戶希望改至：${requestedDate} ${requestedStartTime}` : "";
+      if (!confirm(`即將編輯 ${label}。${requestedLabel}\n\n請確認預約日期／時間。改期申請的新時段會先預填，仍請核對時段是否可用；單純打開編輯視窗不會核准或取消申請。繼續嗎？`)) return;
       closeReminderModal();
       openBookingModalById(String(bookingId));
+      if (isRescheduleRequest && requestedDate && requestedStartTime) {
+        document.getElementById("bk_date").value = requestedDate;
+        document.getElementById("bk_startTime").value = requestedStartTime;
+        recalcAdminBookingFromSelectedItems(false);
+      }
     }
 
     async function quickApproveBooking(bookingId) {
@@ -5682,9 +5702,12 @@
       const currentStatus = String(targetBooking.status || "").trim();
       const isCancelRequest = currentStatus === "取消申請中";
       const label = `${targetBooking.customerName || "客戶"}｜${targetBooking.date || ""} ${targetBooking.startTime || ""}`;
+      const requestedLabel = currentStatus === "改期申請中" && targetBooking.customerRequestedDate && targetBooking.customerRequestedStartTime
+        ? `\n客戶希望改至：${targetBooking.customerRequestedDate} ${targetBooking.customerRequestedStartTime}`
+        : "";
       const confirmation = isCancelRequest
         ? `確定要「保留原約」嗎？\n\n${label}\n\n此操作會撤回客戶的取消申請，把店家與客戶端狀態都改回「尚未到來」，預約仍有效。`
-        : `確定要核准此預約並排入月曆嗎？\n\n${label}\n目前狀態：${currentStatus || "未知"}\n\n改期申請的新時段不會自動套用；如需更改，請先按「編輯時段」。`;
+        : `確定要核准此預約並排入月曆嗎？\n\n${label}${requestedLabel}\n目前狀態：${currentStatus || "未知"}\n\n改期申請的新時段不會自動套用；如需更改，請先按「編輯時段」。`;
       if (!confirm(confirmation)) {
         releasePendingBookingActionLock_(bookingId);
         return;
