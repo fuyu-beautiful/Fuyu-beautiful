@@ -3609,6 +3609,7 @@
       applyAdminSnapshot(snap);
       await syncCustomersFromFirestore_();
       await syncCatalogAndBlockedFromFirestore_();
+      await syncInitialBookingsFromFirestore_();
       document.getElementById("adminLoginPage").classList.add("hidden");
       document.getElementById("customerView").classList.add("hidden");
       document.getElementById("adminView").classList.remove("hidden");
@@ -3639,6 +3640,7 @@
         applyAdminSnapshot(res);
         await syncCustomersFromFirestore_();
         await syncCatalogAndBlockedFromFirestore_();
+        await syncInitialBookingsFromFirestore_();
         if (!silent) showToast(forceRefresh ? "已重整完成" : "已是最新");
       } catch (err) {
         if (!silent) showToast(err.message || "同步失敗", true);
@@ -3696,9 +3698,51 @@
       return d >= meta.bookingFrom && d <= meta.bookingTo;
     }
 
+    function bookingForFirestore_(booking) {
+      const out = { ...(booking || {}) };
+      out.id = String(out.id || "").trim();
+      out.date = String(out.date || "");
+      out.startTime = String(out.startTime || "");
+      out.endTime = String(out.endTime || "");
+      out.updatedAt = new Date().toISOString();
+      return out;
+    }
+
+    function bookingFromFirestore_(doc) {
+      const d = doc.data ? doc.data() : {};
+      return { id: String(d.id || doc.id || ""), ...d };
+    }
+
+    async function loadBookingsFromFirestoreRange_(from, to) {
+      if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) throw new Error("Firebase 尚未登入");
+      const ref = fuyuFirebaseDb.collection("bookings");
+      let snap = await ref.where("date", ">=", from).where("date", "<=", to).get();
+      let rows = []; snap.forEach(doc => rows.push(bookingFromFirestore_(doc)));
+      // 只在 Firestore 該區間完全沒有資料時，將既有試算表快照播種一次。
+      if (!rows.length) {
+        const legacy = (state.bookings || []).filter(b => String(b.date || "") >= from && String(b.date || "") <= to);
+        if (legacy.length) {
+          const batch = fuyuFirebaseDb.batch();
+          legacy.forEach(b => { const x = bookingForFirestore_(b); if (x.id) batch.set(ref.doc(x.id), x, { merge: true }); });
+          await batch.commit();
+          snap = await ref.where("date", ">=", from).where("date", "<=", to).get();
+          rows = []; snap.forEach(doc => rows.push(bookingFromFirestore_(doc)));
+        }
+      }
+      return rows;
+    }
+
+    async function replaceBookingsFromFirestoreRange_(from, to) {
+      const rows = await loadBookingsFromFirestoreRange_(from, to);
+      const keep = (state.bookings || []).filter(b => String(b.date || "") < from || String(b.date || "") > to);
+      state.bookings = keep.concat(rows);
+      renderHomeTab();
+      return rows;
+    }
+
     async function ensureBookingsForDate(dateStr, silent) {
       const d = String(dateStr || "").trim();
-      if (!d || !state.adminPassword) return;
+      if (!d || (!state.adminPassword && !state.adminFirebaseUser)) return;
       if (isDateInSnapshotWindow(d)) return;
       // 載入該日所在月份整月
       const ym = d.slice(0, 7);
@@ -3709,13 +3753,21 @@
       if (state.bookingRangeLoaded && state.bookingRangeLoaded[key]) return;
       try {
         if (!silent) setLoading(true, "載入該月歷史預約...");
-        const res = await apiPost({
-          action: "loadAdminBookingsRangeAdmin",
-          password: state.adminPassword,
-          rangeFrom: from,
-          rangeTo: to
-        });
-        mergeBookingsIntoState(res.bookings || []);
+        let loadedFromFirestore = false;
+        try {
+          const firestoreRows = await loadBookingsFromFirestoreRange_(from, to);
+          mergeBookingsIntoState(firestoreRows);
+          loadedFromFirestore = true;
+        } catch (firestoreErr) {
+          console.warn("Firestore 預約讀取失敗，改用 Apps Script fallback", firestoreErr);
+          const res = await apiPost({
+            action: "loadAdminBookingsRangeAdmin",
+            password: state.adminPassword,
+            rangeFrom: from,
+            rangeTo: to
+          });
+          mergeBookingsIntoState(res.bookings || []);
+        }
         if (!state.bookingRangeLoaded) state.bookingRangeLoaded = {};
         state.bookingRangeLoaded[key] = true;
         // 擴展本地 window 標記，減少重複請求
@@ -3905,6 +3957,19 @@
       state.blockedSlots = (state.blockedSlots || []).filter(i => String(i.id) !== String(itemId));
       await logFirebaseOperation_("刪除不可預約時段", `${before.date || ""}`, before, {});
       renderBlockedSlotsTab();
+    }
+
+    async function syncInitialBookingsFromFirestore_() {
+      if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) return;
+      const meta = state.snapshotMeta || {};
+      const from = String(meta.bookingFrom || "").trim();
+      const to = String(meta.bookingTo || "").trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return;
+      try {
+        await replaceBookingsFromFirestoreRange_(from, to);
+      } catch (err) {
+        console.warn("Firestore 初始預約讀取失敗，保留 Apps Script 快照", err);
+      }
     }
 
     function applyAdminSnapshot(snap, fromLocalCache = false) {
