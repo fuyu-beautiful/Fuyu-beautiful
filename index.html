@@ -5606,22 +5606,37 @@
       await fuyuFirebaseDb.collection("bookings").doc(String(booking.id)).set(patch, { merge: true });
       const updated = { ...booking, ...patch };
       state.bookings = (state.bookings || []).map(b => String(b.id) === String(booking.id) ? updated : b);
-      await logFirebaseOperation_(newStatus === "已取消" ? "同意取消預約" : "核准預約", `${updated.date || ""} ${updated.startTime || ""} ${updated.customerName || ""}`, before, updated);
       renderHomeTab();
       if (state.selectedDate) {
         try { renderCalendarGrid(); renderDayBookings(); } catch (_) {}
+      }
+      let mirrorError = null;
+      try {
+        const mirror = await apiPost({ action: "mirrorBookingToCustomerPortalAdmin", payload: updated });
+        if (mirror && mirror.dataVersion) state.dataVersion = String(mirror.dataVersion);
+      } catch (err) {
+        mirrorError = err;
+        console.error("預約狀態已寫入 Firestore，但客戶會員頁同步失敗", err);
+      }
+      await logFirebaseOperation_(newStatus === "已取消" ? "同意取消預約" : "核准預約", `${updated.date || ""} ${updated.startTime || ""} ${updated.customerName || ""}`, before, updated);
+      if (mirrorError) {
+        throw new Error("店家後台狀態已更新，但客戶會員頁同步失敗：" + (mirrorError.message || "請確認 Apps Script 已更新部署"));
       }
       return updated;
     }
 
     async function quickApproveBooking(bookingId) {
       try {
+        const targetBooking = (state.bookings || []).find(b => String(b.id) === String(bookingId));
+        const isRescheduleRequest = String(targetBooking && targetBooking.status || "").trim() === "改期申請中";
         setLoading(true, "核准並排入月曆中...");
         await updateBookingStatusToFirestore_(bookingId, "尚未到來");
         if (!document.getElementById("reminderModal").classList.contains("hidden")) {
           openReminderModal("pending");
         }
-        showToast("已核准並更新預約狀態");
+        showToast(isRescheduleRequest
+          ? "已核准並同步客戶端狀態；申請的新日期時間尚未套用，請按「編輯時段」確認後儲存"
+          : "已核准並更新預約狀態");
       } catch (err) {
         showToast(err.message || "核准失敗", true);
       } finally {
@@ -12091,7 +12106,11 @@
       document.getElementById("ccb_modeRescheduleBtn").className = `py-2.5 rounded-xl font-extrabold ${isResched ? "tab-active" : "tab-inactive"}`;
       document.getElementById("ccb_modeCancelBtn").className = `py-2.5 rounded-xl font-extrabold ${!isResched ? "tab-active" : "tab-inactive"}`;
       document.getElementById("ccb_rescheduleFields").classList.toggle("hidden", !isResched);
-      document.getElementById("ccb_submitBtn").textContent = isResched ? "送出改期申請通知店家" : "確認送出取消申請";
+      const dateInput = document.getElementById("ccb_newDate");
+      const timeInput = document.getElementById("ccb_newStartTime");
+      if (dateInput) { dateInput.required = isResched; dateInput.disabled = !isResched; }
+      if (timeInput) { timeInput.required = isResched; timeInput.disabled = !isResched; }
+      document.getElementById("ccb_submitBtn").textContent = isResched ? "送出改期申請通知店家" : "送出取消申請";
     }
 
     function renderRescheduleRecommendedSlots() {
@@ -12126,10 +12145,6 @@
       const newDate = document.getElementById("ccb_newDate").value;
       const newStartTime = document.getElementById("ccb_newStartTime").value;
       const reason = document.getElementById("ccb_reason").value.trim();
-
-      if (requestType === "cancel" && !confirm("確定要送出「取消預約申請」通知店家嗎？")) {
-        return;
-      }
 
       const btn = document.getElementById("ccb_submitBtn");
       try {
