@@ -3356,7 +3356,7 @@
       const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
       const timeoutMs = getTimeoutForAction(actionKey);
       const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
-      const firebaseAdminActions = ["verifyAdminAndLoadAll", "getAdminDeltaSync", "getCustomerPortalPreviewDataAdmin", "saveSiteSettingsAdmin", "saveConsultationQuestionsAdmin", "getSignatureDataAdmin", "loadAdminBookingsRangeAdmin", "getFinanceReportAdmin", "getAdminActivityAdmin", "quickUpdateBookingStatus", "settleBookingAdmin", "revertBookingSettlementAdmin", "saveBookingAdmin", "deleteBookingAdmin", "saveCustomerAdmin", "deleteCustomerAdmin", "resetCustomerLineBindingAdmin", "createCustomerPortalLinkAdmin", "toggleConsultationVisibilityAdmin", "addTopUpAdmin", "refundTopUpAdmin", "transferBalanceAdmin", "issueCouponAdmin", "issueCouponToAllAdmin", "voidCouponAdmin", "deleteCouponAdmin", "saveCouponRuleAdmin", "addExpenseAdmin", "deleteExpenseAdmin", "saveCatalogItemAdmin", "deleteCatalogItemAdmin", "saveBlockedSlotAdmin", "deleteBlockedSlotAdmin", "savePackageAdmin", "usePackageSessionAdmin", "deletePackageAdmin", "savePackageCatalogItemAdmin", "saveTagCatalogAdmin", "renameTagCatalogAdmin", "deletePackageCatalogItemAdmin"];
+      const firebaseAdminActions = ["verifyAdminAndLoadAll", "getAdminDeltaSync", "getCustomerPortalPreviewDataAdmin", "saveSiteSettingsAdmin", "saveConsultationQuestionsAdmin", "getSignatureDataAdmin", "loadAdminBookingsRangeAdmin", "getFinanceReportAdmin", "getAdminActivityAdmin", "quickUpdateBookingStatus", "settleBookingAdmin", "revertBookingSettlementAdmin", "saveBookingAdmin", "deleteBookingAdmin", "saveCustomerAdmin", "deleteCustomerAdmin", "resetCustomerLineBindingAdmin", "createCustomerPortalLinkAdmin", "toggleConsultationVisibilityAdmin", "addTopUpAdmin", "refundTopUpAdmin", "transferBalanceAdmin", "issueCouponAdmin", "issueCouponToAllAdmin", "voidCouponAdmin", "deleteCouponAdmin", "saveCouponRuleAdmin", "addExpenseAdmin", "deleteExpenseAdmin", "saveCatalogItemAdmin", "deleteCatalogItemAdmin", "saveBlockedSlotAdmin", "deleteBlockedSlotAdmin", "savePackageAdmin", "usePackageSessionAdmin", "deletePackageAdmin", "savePackageCatalogItemAdmin", "saveTagCatalogAdmin", "renameTagCatalogAdmin", "deletePackageCatalogItemAdmin", "logFirebaseCustomerOperation"];
       if (firebaseAdminActions.indexOf(actionKey) !== -1 && fuyuFirebaseAuth && fuyuFirebaseAuth.currentUser) {
         payload = { ...payload, firebaseIdToken: await fuyuFirebaseAuth.currentUser.getIdToken(false) };
       }
@@ -3607,6 +3607,7 @@
       state.adminPassword = "";
       sessionStorage.removeItem("fuyu_admin_pass");
       applyAdminSnapshot(snap);
+      await syncCustomersFromFirestore_();
       document.getElementById("adminLoginPage").classList.add("hidden");
       document.getElementById("customerView").classList.add("hidden");
       document.getElementById("adminView").classList.remove("hidden");
@@ -3635,6 +3636,7 @@
           return;
         }
         applyAdminSnapshot(res);
+        await syncCustomersFromFirestore_();
         if (!silent) showToast(forceRefresh ? "已重整完成" : "已是最新");
       } catch (err) {
         if (!silent) showToast(err.message || "同步失敗", true);
@@ -3724,6 +3726,109 @@
       } finally {
         if (!silent) setLoading(false);
       }
+    }
+
+    const FIRESTORE_CUSTOMER_PROFILE_FIELDS = ["id", "name", "lineDisplayName", "nickname", "contact", "birthday", "address", "privateNote", "tags", "lineUserId", "createdAt", "updatedAt"];
+
+    function customerProfileForFirestore_(data, existing) {
+      const src = { ...(existing || {}), ...(data || {}) };
+      const out = {};
+      FIRESTORE_CUSTOMER_PROFILE_FIELDS.forEach((key) => {
+        if (src[key] !== undefined && src[key] !== null) out[key] = String(src[key]);
+      });
+      out.id = String(src.id || "").trim();
+      out.updatedAt = new Date().toISOString();
+      return out;
+    }
+
+    function customerFromFirestore_(doc) {
+      const d = doc && doc.data ? doc.data() : {};
+      return {
+        id: String(d.id || (doc && doc.id) || ""),
+        name: String(d.name || ""),
+        lineDisplayName: sanitizeLineDisplayName(d.lineDisplayName),
+        nickname: String(d.nickname || ""),
+        contact: String(d.contact || ""),
+        birthday: String(d.birthday || ""),
+        address: String(d.address || ""),
+        privateNote: String(d.privateNote || ""),
+        tags: String(d.tags || ""),
+        lineUserId: String(d.lineUserId || ""),
+        createdAt: String(d.createdAt || ""),
+        updatedAt: String(d.updatedAt || "")
+      };
+    }
+
+    async function logFirebaseCustomerOperation_(action, customer, before, after) {
+      try {
+        await apiPost({
+          action: "logFirebaseCustomerOperation",
+          payload: {
+            action: action,
+            customerId: customer && customer.id,
+            customerName: customer && customer.name,
+            beforeValue: JSON.stringify(before || {}).slice(0, 160),
+            afterValue: JSON.stringify(after || {}).slice(0, 160),
+            detail: "會員主檔已由 Firebase Firestore 更新"
+          }
+        });
+      } catch (err) {
+        console.warn("Firebase 會員操作紀錄寫入失敗", err);
+      }
+    }
+
+    async function syncCustomersFromFirestore_() {
+      if (!fuyuFirebaseDb || !state.isAdmin) return;
+      const sheetCustomers = Array.isArray(state.customers) ? state.customers.slice() : [];
+      const ref = fuyuFirebaseDb.collection("customers");
+      const snap = await ref.get();
+      if (snap.empty && sheetCustomers.length) {
+        const batch = fuyuFirebaseDb.batch();
+        sheetCustomers.forEach((customer) => {
+          const profile = customerProfileForFirestore_(customer, customer);
+          if (profile.id) batch.set(ref.doc(profile.id), profile, { merge: true });
+        });
+        await batch.commit();
+      }
+      const fresh = await ref.get();
+      const byId = {};
+      fresh.forEach((doc) => { const c = customerFromFirestore_(doc); if (c.id) byId[c.id] = c; });
+      const merged = sheetCustomers.map((sheetCustomer) => ({
+        ...sheetCustomer,
+        ...(byId[String(sheetCustomer.id)] || {})
+      }));
+      Object.keys(byId).forEach((id) => {
+        if (!merged.some((c) => String(c.id) === id)) merged.push(byId[id]);
+      });
+      state.customers = merged;
+      state.customers.forEach(c => { c.visitCount = getCustomerEffectiveVisitCount(c); });
+      renderCustomersTab();
+      renderHomeTab();
+      return merged;
+    }
+
+    async function saveCustomerProfileToFirestore_(data) {
+      if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) throw new Error("Firebase 登入狀態已失效，請重新登入");
+      const existing = (state.customers || []).find(c => String(c.id) === String(data.id));
+      if (!existing) throw new Error("找不到會員資料");
+      const profile = customerProfileForFirestore_(data, existing);
+      const before = customerProfileForFirestore_(existing, existing);
+      await fuyuFirebaseDb.collection("customers").doc(profile.id).set(profile, { merge: true });
+      const merged = { ...existing, ...profile };
+      state.customers = state.customers.map(c => String(c.id) === String(profile.id) ? merged : c);
+      await logFirebaseCustomerOperation_("更新會員主檔", merged, before, profile);
+      renderCustomersTab();
+      renderHomeTab();
+      return merged;
+    }
+
+    async function deleteCustomerProfileFromFirestore_(customer) {
+      if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) throw new Error("Firebase 登入狀態已失效，請重新登入");
+      await fuyuFirebaseDb.collection("customers").doc(String(customer.id)).delete();
+      await logFirebaseCustomerOperation_("刪除會員主檔", customer, customerProfileForFirestore_(customer, customer), {});
+      state.customers = state.customers.filter(c => String(c.id) !== String(customer.id));
+      renderCustomersTab();
+      renderHomeTab();
     }
 
     function applyAdminSnapshot(snap, fromLocalCache = false) {
@@ -7304,8 +7409,7 @@
       };
       try {
         setLoading(true, "更新標籤中...");
-        const snap = await apiPost({ action: "saveCustomerAdmin", password: state.adminPassword, data });
-        await ensureSnapshotFresh(snap, { customerId: cust.id });
+        await saveCustomerProfileToFirestore_(data);
         openCustomerDetailModal(customerId);
         showToast("已更新標籤");
         return true;
@@ -7374,8 +7478,7 @@
       try {
         setButtonBusy(btn, true, "儲存中...");
         setLoading(true, "儲存會員資料中...");
-        const snap = await apiPost({ action: "saveCustomerAdmin", password: state.adminPassword, data });
-        await ensureSnapshotFresh(snap, { customerId: data.id });
+        await saveCustomerProfileToFirestore_(data);
         closeCustomerEditModal();
         showToast("已儲存會員資料");
       } catch (err) {
@@ -7406,12 +7509,7 @@
       if (!confirm("最後確認：確定永久刪除「" + (cust.name || "") + "」？")) return;
       try {
         setLoading(true, "刪除會員中...");
-        const snap = await apiPost({
-          action: "deleteCustomerAdmin",
-          password: state.adminPassword,
-          payload: { customerId: cust.id, confirmName: String(cust.name || "").trim() }
-        });
-        await ensureSnapshotFresh(snap, { customerId: null });
+        await deleteCustomerProfileFromFirestore_(cust);
         // 刪除後不應再找到該會員
         if ((state.customers || []).some(c => String(c.id) === String(cust.id))) {
           await refreshAdminData(true, true);
