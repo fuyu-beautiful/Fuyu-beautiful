@@ -3343,7 +3343,7 @@
         "addTopUpAdmin", "refundTopUpAdmin", "transferBalanceAdmin",
         "addExpenseAdmin", "savePackageAdmin", "usePackageSessionAdmin",
         "submitCustomerConsultation",
-        "requestCustomerBookingChange"
+        "requestCustomerBookingChange", "mirrorBookingToCustomerPortalAdmin"
       ].indexOf(actionKey) !== -1;
 
       if (isWriteAction && state.inFlightActions[actionKey]) {
@@ -3356,7 +3356,7 @@
       const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
       const timeoutMs = getTimeoutForAction(actionKey);
       const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
-      const firebaseAdminActions = ["verifyAdminAndLoadAll", "getAdminDeltaSync", "getCustomerPortalPreviewDataAdmin", "saveSiteSettingsAdmin", "saveConsultationQuestionsAdmin", "getSignatureDataAdmin", "loadAdminBookingsRangeAdmin", "getFinanceReportAdmin", "getAdminActivityAdmin", "quickUpdateBookingStatus", "settleBookingAdmin", "revertBookingSettlementAdmin", "saveBookingAdmin", "deleteBookingAdmin", "saveCustomerAdmin", "deleteCustomerAdmin", "resetCustomerLineBindingAdmin", "createCustomerPortalLinkAdmin", "toggleConsultationVisibilityAdmin", "addTopUpAdmin", "refundTopUpAdmin", "transferBalanceAdmin", "issueCouponAdmin", "issueCouponToAllAdmin", "voidCouponAdmin", "deleteCouponAdmin", "saveCouponRuleAdmin", "addExpenseAdmin", "deleteExpenseAdmin", "saveCatalogItemAdmin", "deleteCatalogItemAdmin", "saveBlockedSlotAdmin", "deleteBlockedSlotAdmin", "savePackageAdmin", "usePackageSessionAdmin", "deletePackageAdmin", "savePackageCatalogItemAdmin", "saveTagCatalogAdmin", "renameTagCatalogAdmin", "deletePackageCatalogItemAdmin", "logFirebaseCustomerOperation", "logFirebaseOperation"];
+      const firebaseAdminActions = ["verifyAdminAndLoadAll", "getAdminDeltaSync", "getCustomerPortalPreviewDataAdmin", "saveSiteSettingsAdmin", "saveConsultationQuestionsAdmin", "getSignatureDataAdmin", "loadAdminBookingsRangeAdmin", "loadPendingBookingRequestsAdmin", "mirrorBookingToCustomerPortalAdmin", "getFinanceReportAdmin", "getAdminActivityAdmin", "quickUpdateBookingStatus", "settleBookingAdmin", "revertBookingSettlementAdmin", "saveBookingAdmin", "deleteBookingAdmin", "saveCustomerAdmin", "deleteCustomerAdmin", "resetCustomerLineBindingAdmin", "createCustomerPortalLinkAdmin", "toggleConsultationVisibilityAdmin", "addTopUpAdmin", "refundTopUpAdmin", "transferBalanceAdmin", "issueCouponAdmin", "issueCouponToAllAdmin", "voidCouponAdmin", "deleteCouponAdmin", "saveCouponRuleAdmin", "addExpenseAdmin", "deleteExpenseAdmin", "saveCatalogItemAdmin", "deleteCatalogItemAdmin", "saveBlockedSlotAdmin", "deleteBlockedSlotAdmin", "savePackageAdmin", "usePackageSessionAdmin", "deletePackageAdmin", "savePackageCatalogItemAdmin", "saveTagCatalogAdmin", "renameTagCatalogAdmin", "deletePackageCatalogItemAdmin", "logFirebaseCustomerOperation", "logFirebaseOperation"];
       if (firebaseAdminActions.indexOf(actionKey) !== -1 && fuyuFirebaseAuth && fuyuFirebaseAuth.currentUser) {
         payload = { ...payload, firebaseIdToken: await fuyuFirebaseAuth.currentUser.getIdToken(false) };
       }
@@ -3582,7 +3582,10 @@
         setButtonBusy(btn, true, "驗證 Firebase 登入中...");
         setLoading(true, "驗證 Firebase 帳號並載入資料...");
         await loginWithFirebase(email, pass);
-        showToast("已登入馥語美學後台");
+        const requestSync = state.pendingBookingRequestSyncResult || { synced: 0, failed: 0 };
+        if (requestSync.failed) showToast("已登入，但客戶異動申請同步失敗；請確認 Apps Script 已更新部署", true);
+        else if (requestSync.synced) showToast(`已登入，並同步 ${requestSync.synced} 筆客戶預約異動申請`);
+        else showToast("已登入馥語美學後台");
       } catch (err) {
         showToast(firebaseAuthErrorMessage(err), true);
       } finally {
@@ -3610,6 +3613,7 @@
       await syncCustomersFromFirestore_();
       await syncCatalogAndBlockedFromFirestore_();
       await syncInitialBookingsFromFirestore_();
+      await syncPendingBookingRequestsToFirestore_();
       document.getElementById("adminLoginPage").classList.add("hidden");
       document.getElementById("customerView").classList.add("hidden");
       document.getElementById("adminView").classList.remove("hidden");
@@ -3633,15 +3637,25 @@
           forceRefresh: !!forceRefresh
         });
         if (res && res.unchanged) {
+          const requestSync = await syncPendingBookingRequestsToFirestore_();
           updateLastSyncDisplay(formatNowTimeStr());
-          if (!silent) showToast("已是最新，無需更新");
+          if (!silent) {
+            if (requestSync.failed) showToast("一般資料已是最新，但客戶異動申請同步失敗；請確認 Apps Script 已更新部署", true);
+            else if (requestSync.synced) showToast(`已同步 ${requestSync.synced} 筆客戶預約異動申請`);
+            else showToast("已是最新，無需更新");
+          }
           return;
         }
         applyAdminSnapshot(res);
         await syncCustomersFromFirestore_();
         await syncCatalogAndBlockedFromFirestore_();
         await syncInitialBookingsFromFirestore_(forceRefresh);
-        if (!silent) showToast(forceRefresh ? "已重整完成" : "已是最新");
+        const requestSync = await syncPendingBookingRequestsToFirestore_();
+        if (!silent) {
+          if (requestSync.failed) showToast("一般資料已更新，但客戶異動申請同步失敗；請確認 Apps Script 已更新部署", true);
+          else if (requestSync.synced) showToast(`已同步 ${requestSync.synced} 筆客戶預約異動申請`);
+          else showToast(forceRefresh ? "已重整完成" : "已是最新");
+        }
       } catch (err) {
         if (!silent) showToast(err.message || "同步失敗", true);
       } finally {
@@ -3706,10 +3720,21 @@
         createdAt: String((previousBooking && previousBooking.createdAt) || new Date().toISOString())
       });
       delete booking.forceBlocked;
+      payload.id = id;
+      const bookingIdInput = document.getElementById("bk_id");
+      if (bookingIdInput) bookingIdInput.value = id;
       await fuyuFirebaseDb.collection("bookings").doc(id).set(booking, { merge: true });
       const map = {}; (state.bookings || []).forEach(b => { if (b && b.id) map[String(b.id)] = b; });
       map[id] = booking;
       state.bookings = Object.keys(map).map(k => map[k]);
+      if (["待審核", "改期申請中", "取消申請中", "尚未到來"].indexOf(String(booking.status || "").trim()) !== -1) {
+        try {
+          const mirror = await apiPost({ action: "mirrorBookingToCustomerPortalAdmin", payload: booking });
+          if (mirror && mirror.dataVersion) state.dataVersion = String(mirror.dataVersion);
+        } catch (err) {
+          throw new Error("預約已存入店家 Firestore，但同步至客戶會員頁失敗：" + (err.message || "請稍後重試") + "。請重新儲存此筆預約完成同步。");
+        }
+      }
       await logFirebaseOperation_(previousBooking ? "修改預約" : "新增預約", `${booking.date} ${booking.startTime} ${booking.customerName || ""}`, previousBooking || {}, booking);
       renderHomeTab();
       return booking;
@@ -4005,6 +4030,78 @@
       } catch (err) {
         console.warn("Firestore 初始預約讀取失敗，保留 Apps Script 快照", err);
       }
+    }
+
+    function bookingRequestSyncKey_(request) {
+      const raw = [request.bookingId, request.status, request.note, request.date, request.startTime].join("\u001f");
+      let hash = 2166136261;
+      for (let i = 0; i < raw.length; i++) {
+        hash ^= raw.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      return "CRQ1-" + (hash >>> 0).toString(36);
+    }
+
+    // 只同步 Apps Script 回傳的少量待審核列；逐筆交易避免把已核准狀態覆寫回舊申請。
+    async function syncPendingBookingRequestsToFirestore_() {
+      if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) return { synced: 0, failed: 0 };
+      let response;
+      try {
+        response = await apiPost({ action: "loadPendingBookingRequestsAdmin", password: state.adminPassword });
+      } catch (err) {
+        console.warn("讀取客戶預約異動申請失敗", err);
+        const result = { synced: 0, failed: 1 };
+        state.pendingBookingRequestSyncResult = result;
+        return result;
+      }
+
+      const requests = Array.isArray(response && response.requests) ? response.requests : [];
+      const updatedBookings = [];
+      let failed = 0;
+      for (const request of requests) {
+        const id = String(request.bookingId || "").trim();
+        const targetStatus = String(request.status || "").trim();
+        if (!id || ["待審核", "改期申請中", "取消申請中"].indexOf(targetStatus) === -1) continue;
+        const syncKey = bookingRequestSyncKey_(request);
+        const ref = fuyuFirebaseDb.collection("bookings").doc(id);
+        try {
+          const updated = await fuyuFirebaseDb.runTransaction(async transaction => {
+            const doc = await transaction.get(ref);
+            if (!doc.exists) return null;
+            const current = doc.data() || {};
+            if (String(current.customerRequestSyncKey || "") === syncKey) return null;
+            const currentStatus = String(current.status || "").trim();
+            const mayApply = ["尚未到來", "待審核", "改期申請中", "取消申請中"].indexOf(currentStatus) !== -1;
+            if (!mayApply) return null;
+
+            const note = String(request.note || "");
+            const patch = { customerRequestSyncKey: syncKey };
+            if (currentStatus !== targetStatus) patch.status = targetStatus;
+            if (String(current.note || "") !== note) patch.note = note;
+            if (patch.status || Object.prototype.hasOwnProperty.call(patch, "note")) patch.updatedAt = new Date().toISOString();
+            transaction.set(ref, patch, { merge: true });
+            return { id, ...current, ...patch };
+          });
+          if (updated) updatedBookings.push(updated);
+        } catch (err) {
+          failed++;
+          console.warn("同步單筆客戶預約異動失敗", id, err);
+        }
+      }
+
+      if (updatedBookings.length) {
+        const byId = {};
+        (state.bookings || []).forEach(b => { if (b && b.id) byId[String(b.id)] = b; });
+        updatedBookings.forEach(b => { byId[String(b.id)] = b; });
+        state.bookings = Object.keys(byId).map(id => byId[id]);
+        renderHomeTab();
+        if (state.selectedDate) {
+          try { renderCalendarGrid(); renderDayBookings(); } catch (_) {}
+        }
+      }
+      const result = { synced: updatedBookings.length, failed };
+      state.pendingBookingRequestSyncResult = result;
+      return result;
     }
 
     function applyAdminSnapshot(snap, fromLocalCache = false) {
