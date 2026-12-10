@@ -3356,7 +3356,7 @@
       const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
       const timeoutMs = getTimeoutForAction(actionKey);
       const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
-      const firebaseAdminActions = ["verifyAdminAndLoadAll", "getAdminDeltaSync", "getCustomerPortalPreviewDataAdmin", "saveSiteSettingsAdmin", "saveConsultationQuestionsAdmin", "getSignatureDataAdmin", "loadAdminBookingsRangeAdmin", "loadPendingBookingRequestsAdmin", "mirrorBookingToCustomerPortalAdmin", "getFinanceReportAdmin", "getAdminActivityAdmin", "quickUpdateBookingStatus", "settleBookingAdmin", "revertBookingSettlementAdmin", "saveBookingAdmin", "deleteBookingAdmin", "saveCustomerAdmin", "deleteCustomerAdmin", "resetCustomerLineBindingAdmin", "createCustomerPortalLinkAdmin", "toggleConsultationVisibilityAdmin", "addTopUpAdmin", "refundTopUpAdmin", "transferBalanceAdmin", "issueCouponAdmin", "issueCouponToAllAdmin", "voidCouponAdmin", "deleteCouponAdmin", "saveCouponRuleAdmin", "addExpenseAdmin", "deleteExpenseAdmin", "saveCatalogItemAdmin", "deleteCatalogItemAdmin", "saveBlockedSlotAdmin", "deleteBlockedSlotAdmin", "savePackageAdmin", "usePackageSessionAdmin", "deletePackageAdmin", "savePackageCatalogItemAdmin", "saveTagCatalogAdmin", "renameTagCatalogAdmin", "deletePackageCatalogItemAdmin", "logFirebaseCustomerOperation", "logFirebaseOperation"];
+      const firebaseAdminActions = ["verifyAdminAndLoadAll", "getAdminDeltaSync", "getCustomerPortalPreviewDataAdmin", "saveSiteSettingsAdmin", "saveConsultationQuestionsAdmin", "getSignatureDataAdmin", "loadAdminBookingsRangeAdmin", "loadPendingBookingRequestsAdmin", "mirrorBookingToCustomerPortalAdmin", "deleteBookingPortalMirrorAdmin", "getFinanceReportAdmin", "getAdminActivityAdmin", "quickUpdateBookingStatus", "settleBookingAdmin", "revertBookingSettlementAdmin", "saveBookingAdmin", "deleteBookingAdmin", "saveCustomerAdmin", "deleteCustomerAdmin", "resetCustomerLineBindingAdmin", "createCustomerPortalLinkAdmin", "toggleConsultationVisibilityAdmin", "addTopUpAdmin", "refundTopUpAdmin", "transferBalanceAdmin", "issueCouponAdmin", "issueCouponToAllAdmin", "voidCouponAdmin", "deleteCouponAdmin", "saveCouponRuleAdmin", "addExpenseAdmin", "deleteExpenseAdmin", "saveCatalogItemAdmin", "deleteCatalogItemAdmin", "saveBlockedSlotAdmin", "deleteBlockedSlotAdmin", "savePackageAdmin", "usePackageSessionAdmin", "deletePackageAdmin", "savePackageCatalogItemAdmin", "saveTagCatalogAdmin", "renameTagCatalogAdmin", "deletePackageCatalogItemAdmin", "logFirebaseCustomerOperation", "logFirebaseOperation"];
       if (firebaseAdminActions.indexOf(actionKey) !== -1 && fuyuFirebaseAuth && fuyuFirebaseAuth.currentUser) {
         payload = { ...payload, firebaseIdToken: await fuyuFirebaseAuth.currentUser.getIdToken(false) };
       }
@@ -3740,12 +3740,21 @@
       return booking;
     }
 
-    async function deleteBookingFromFirestore_(booking) {
+    async function deleteBookingFromFirestore_(booking, syncCustomerPortal = true) {
       if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) throw new Error("Firebase 登入狀態已失效，請重新登入");
+      if (!booking || !booking.id) throw new Error("找不到預約編號，無法刪除");
+      // 先移除會員端仍讀取的 Sheets 列；若此步失敗，保留 Firestore 與畫面資料供重試。
+      if (syncCustomerPortal) {
+        await apiPost({ action: "deleteBookingPortalMirrorAdmin", bookingId: String(booking.id) });
+      }
       await fuyuFirebaseDb.collection("bookings").doc(String(booking.id)).delete();
-      await logFirebaseOperation_("取消預約", `${booking.date || ""} ${booking.startTime || ""} ${booking.customerName || ""}`, booking, {});
       state.bookings = (state.bookings || []).filter(b => String(b.id) !== String(booking.id));
       renderHomeTab();
+      try {
+        await logFirebaseOperation_("刪除預約", `${booking.date || ""} ${booking.startTime || ""} ${booking.customerName || ""}`, booking, {});
+      } catch (err) {
+        console.warn("預約已刪除，但操作紀錄寫入失敗", err);
+      }
     }
 
     function bookingForFirestore_(booking) {
@@ -4961,13 +4970,13 @@
                         ✓ 同意取消
                       </button>
                       <button type="button" onclick="quickApproveBooking('${escJs(b.id)}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-rose-300 text-rose-800 font-bold">
-                        保留原約
+                        保留原約（撤回取消申請）
                       </button>
                     ` : `
                       <button type="button" onclick="quickApproveBooking('${escJs(b.id)}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700">
                         ✓ 核准排入
                       </button>
-                      <button type="button" onclick="closeReminderModal(); openBookingModalById('${escJs(b.id)}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-[#d97706] text-[#92400e] font-bold">
+                      <button type="button" onclick="confirmEditPendingBooking('${escJs(b.id)}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-[#d97706] text-[#92400e] font-bold">
                         編輯時段
                       </button>
                     `}
@@ -5603,59 +5612,109 @@
       if (!booking) throw new Error("找不到這筆預約，請先重新整理資料");
       const before = { ...booking };
       const patch = { status: String(newStatus || ""), updatedAt: new Date().toISOString() };
-      await fuyuFirebaseDb.collection("bookings").doc(String(booking.id)).set(patch, { merge: true });
       const updated = { ...booking, ...patch };
+      // 先更新會員頁資料來源，成功後才更動 Firestore；失敗時保留待審核狀態供重試。
+      const mirror = await apiPost({ action: "mirrorBookingToCustomerPortalAdmin", payload: updated });
+      if (mirror && mirror.dataVersion) state.dataVersion = String(mirror.dataVersion);
+      await fuyuFirebaseDb.collection("bookings").doc(String(booking.id)).set(patch, { merge: true });
       state.bookings = (state.bookings || []).map(b => String(b.id) === String(booking.id) ? updated : b);
       renderHomeTab();
       if (state.selectedDate) {
         try { renderCalendarGrid(); renderDayBookings(); } catch (_) {}
       }
-      let mirrorError = null;
       try {
-        const mirror = await apiPost({ action: "mirrorBookingToCustomerPortalAdmin", payload: updated });
-        if (mirror && mirror.dataVersion) state.dataVersion = String(mirror.dataVersion);
+        await logFirebaseOperation_(newStatus === "已取消" ? "同意取消預約" : "核准預約", `${updated.date || ""} ${updated.startTime || ""} ${updated.customerName || ""}`, before, updated);
       } catch (err) {
-        mirrorError = err;
-        console.error("預約狀態已寫入 Firestore，但客戶會員頁同步失敗", err);
-      }
-      await logFirebaseOperation_(newStatus === "已取消" ? "同意取消預約" : "核准預約", `${updated.date || ""} ${updated.startTime || ""} ${updated.customerName || ""}`, before, updated);
-      if (mirrorError) {
-        throw new Error("店家後台狀態已更新，但客戶會員頁同步失敗：" + (mirrorError.message || "請確認 Apps Script 已更新部署"));
+        console.warn("預約狀態已更新，但操作紀錄寫入失敗", err);
       }
       return updated;
     }
 
+    function acquirePendingBookingActionLock_(bookingId) {
+      state.pendingBookingActionIds = state.pendingBookingActionIds || {};
+      const key = String(bookingId || "");
+      if (!key || state.pendingBookingActionIds[key]) {
+        showToast("這筆預約正在處理，請稍候", false, "info");
+        return false;
+      }
+      state.pendingBookingActionIds[key] = true;
+      return true;
+    }
+
+    function releasePendingBookingActionLock_(bookingId) {
+      if (state.pendingBookingActionIds) delete state.pendingBookingActionIds[String(bookingId || "")];
+    }
+
+    function confirmEditPendingBooking(bookingId) {
+      const booking = (state.bookings || []).find(b => String(b.id) === String(bookingId));
+      if (!booking) return showToast("找不到這筆預約，請先重新同步", true);
+      const label = `${booking.customerName || "客戶"}｜${booking.date || ""} ${booking.startTime || ""}`;
+      if (!confirm(`即將編輯 ${label}。\n\n請確認要修改預約日期／時間；單純打開編輯視窗不會核准或取消申請。繼續嗎？`)) return;
+      closeReminderModal();
+      openBookingModalById(String(bookingId));
+    }
+
     async function quickApproveBooking(bookingId) {
+      if (!acquirePendingBookingActionLock_(bookingId)) return;
+      const targetBooking = (state.bookings || []).find(b => String(b.id) === String(bookingId));
+      if (!targetBooking) {
+        releasePendingBookingActionLock_(bookingId);
+        return showToast("找不到這筆預約，請先重新同步", true);
+      }
+      const currentStatus = String(targetBooking.status || "").trim();
+      const isCancelRequest = currentStatus === "取消申請中";
+      const label = `${targetBooking.customerName || "客戶"}｜${targetBooking.date || ""} ${targetBooking.startTime || ""}`;
+      const confirmation = isCancelRequest
+        ? `確定要「保留原約」嗎？\n\n${label}\n\n此操作會撤回客戶的取消申請，把店家與客戶端狀態都改回「尚未到來」，預約仍有效。`
+        : `確定要核准此預約並排入月曆嗎？\n\n${label}\n目前狀態：${currentStatus || "未知"}\n\n改期申請的新時段不會自動套用；如需更改，請先按「編輯時段」。`;
+      if (!confirm(confirmation)) {
+        releasePendingBookingActionLock_(bookingId);
+        return;
+      }
       try {
-        const targetBooking = (state.bookings || []).find(b => String(b.id) === String(bookingId));
-        const isRescheduleRequest = String(targetBooking && targetBooking.status || "").trim() === "改期申請中";
+        const isRescheduleRequest = currentStatus === "改期申請中";
         setLoading(true, "核准並排入月曆中...");
         await updateBookingStatusToFirestore_(bookingId, "尚未到來");
         if (!document.getElementById("reminderModal").classList.contains("hidden")) {
           openReminderModal("pending");
         }
-        showToast(isRescheduleRequest
-          ? "已核准並同步客戶端狀態；申請的新日期時間尚未套用，請按「編輯時段」確認後儲存"
-          : "已核准並更新預約狀態");
+        showToast(isCancelRequest
+          ? "已撤回取消申請；客戶端狀態已改回已排程"
+          : isRescheduleRequest
+            ? "已核准並同步客戶端狀態；申請的新日期時間尚未套用，請按「編輯時段」確認後儲存"
+            : "已核准並更新預約狀態");
       } catch (err) {
         showToast(err.message || "核准失敗", true);
       } finally {
         setLoading(false);
+        releasePendingBookingActionLock_(bookingId);
       }
     }
 
     async function quickApproveCancelBooking(bookingId) {
+      if (!acquirePendingBookingActionLock_(bookingId)) return;
+      const targetBooking = (state.bookings || []).find(b => String(b.id) === String(bookingId));
+      if (!targetBooking) {
+        releasePendingBookingActionLock_(bookingId);
+        return showToast("找不到這筆預約，請先重新同步", true);
+      }
+      const label = `${targetBooking.customerName || "客戶"}｜${targetBooking.date || ""} ${targetBooking.startTime || ""}`;
+      if (!confirm(`確定要「同意取消」嗎？\n\n${label}\n\n此操作會把店家與客戶端預約狀態改為「已取消」，並釋出時段。若不確定，請按「取消」返回。`)) {
+        releasePendingBookingActionLock_(bookingId);
+        return;
+      }
       try {
         setLoading(true, "確認取消該筆預約中...");
         await updateBookingStatusToFirestore_(bookingId, "已取消");
         if (!document.getElementById("reminderModal").classList.contains("hidden")) {
           openReminderModal("pending");
         }
-        showToast("已同意取消並釋出該時段");
+        showToast("已同意取消並同步客戶端狀態，時段已釋出");
       } catch (err) {
         showToast(err.message || "操作失敗", true);
       } finally {
         setLoading(false);
+        releasePendingBookingActionLock_(bookingId);
       }
     }
 
@@ -7261,6 +7320,7 @@
           // 已完成預約涉及退款、儲值、套票與帳務，暫時保留 Apps Script 原子流程。
           const snap = await apiPost({ action: "deleteBookingAdmin", password: state.adminPassword, bookingId: bkId, cashRefundAmount, refundMethod });
           await ensureSnapshotFresh(snap, { expectBookingGone: bkId });
+          await deleteBookingFromFirestore_({ ...(booking || {}), id: bkId }, false);
         } else {
           await deleteBookingFromFirestore_(booking);
         }
