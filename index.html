@@ -3102,6 +3102,86 @@
     }
 
     const ADMIN_LOCAL_CACHE_KEY = "fuyu_admin_snapshot_cache_v4";
+    const LOGIN_READ_API_ACTIONS_ = new Set(["verifyAdminAndLoadAll", "getAdminDeltaSync", "loadPendingBookingRequestsAdmin", "loadAdminBookingsRangeAdmin"]);
+    let loginReadDiagnostics_ = null;
+    function loginPerfNow_() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+    function beginLoginReadDiagnostics_() {
+      loginReadDiagnostics_ = { startedAt: loginPerfNow_(), startedWall: new Date().toISOString(), events: [], server: null };
+    }
+    function recordLoginReadMetric_(kind, name, durationMs, documents, ok) {
+      if (!loginReadDiagnostics_) return;
+      const hasDocumentCount = documents !== null && documents !== undefined && documents !== "" && Number.isFinite(Number(documents));
+      loginReadDiagnostics_.events.push({ kind, name, durationMs: Math.round(Math.max(0, durationMs || 0)), documents: hasDocumentCount ? Number(documents) : null, ok: ok !== false });
+    }
+    function readMetricDocumentCount_(value) {
+      if (value && typeof value.size === "number") return value.size;
+      if (value && typeof value.exists === "boolean") return value.exists ? 1 : 0;
+      if (Array.isArray(value)) return value.length;
+      return null;
+    }
+    async function measureLoginRead_(name, operation, documentCountResolver) {
+      if (!loginReadDiagnostics_) return operation();
+      const startedAt = loginPerfNow_();
+      try {
+        const result = await operation();
+        const documents = typeof documentCountResolver === "function" ? documentCountResolver(result) : readMetricDocumentCount_(result);
+        recordLoginReadMetric_("Firestore", name, loginPerfNow_() - startedAt, documents, true);
+        return result;
+      } catch (err) {
+        let documents = null;
+        if (typeof documentCountResolver === "function") {
+          try { documents = documentCountResolver(undefined); } catch (_) {}
+        }
+        recordLoginReadMetric_("Firestore", name, loginPerfNow_() - startedAt, documents, false);
+        throw err;
+      }
+    }
+    async function measureLoginStage_(name, operation) {
+      if (!loginReadDiagnostics_) return operation();
+      const startedAt = loginPerfNow_();
+      let succeeded = false;
+      try {
+        const result = await operation();
+        succeeded = true;
+        return result;
+      } finally {
+        recordLoginReadMetric_("Stage", name, loginPerfNow_() - startedAt, null, succeeded);
+      }
+    }
+    function finishLoginReadDiagnostics_() {
+      if (!loginReadDiagnostics_) return null;
+      const run = loginReadDiagnostics_;
+      const output = { startedAt: run.startedWall, totalMs: Math.round(loginPerfNow_() - run.startedAt), events: run.events.slice(), server: run.server || null };
+      const grouped = {};
+      output.events.filter(x => x.kind !== "Stage").forEach(x => {
+        const key = x.kind + "|" + x.name;
+        const row = grouped[key] || (grouped[key] = { source: x.kind, name: x.name, calls: 0, totalMs: 0, maxMs: 0, documents: 0, failed: 0 });
+        row.calls++; row.totalMs += x.durationMs; row.maxMs = Math.max(row.maxMs, x.durationMs);
+        if (x.documents !== null) row.documents += x.documents;
+        if (!x.ok) row.failed++;
+      });
+      output.summary = Object.keys(grouped).map(k => {
+        const row = grouped[k]; row.avgMs = Math.round(row.totalMs / Math.max(1, row.calls)); return row;
+      });
+      window.__fuyuLoginReadDiagnostics = output;
+      try {
+        console.groupCollapsed(`[馥語效能] 管理員登入讀取 ${output.totalMs} ms`);
+        console.table(output.summary);
+        console.table(output.events.filter(x => x.kind === "Stage"));
+        if (output.server) console.table(output.server.sheetReads || []);
+        console.groupEnd();
+      } catch (_) {}
+      loginReadDiagnostics_ = null;
+      return output;
+    }
+    function loginReadDiagnosticToast_(diagnostics) {
+      if (!diagnostics) return "";
+      const api = diagnostics.summary.filter(x => x.source === "Apps Script");
+      const fs = diagnostics.summary.filter(x => x.source === "Firestore");
+      const apiCalls = api.reduce((n, x) => n + x.calls, 0);
+      const fsCalls = fs.reduce((n, x) => n + x.calls, 0);
+      return `讀取 ${((diagnostics.totalMs || 0) / 1000).toFixed(1)} 秒｜Apps Script ${apiCalls} 次｜Firestore ${fsCalls} 次（細項見瀏覽器主控台）`;
+    }
     const SALON_OPEN_MIN_DEFAULT = 10 * 60;
     const SALON_CLOSE_MIN_DEFAULT = 21 * 60;
     function getSalonOpenCloseMinutes() {
@@ -3140,6 +3220,9 @@
       bookingRangeLoaded: {}, // key: from|to
       lastSyncAt: "",
       inFlightActions: {},
+      pendingBookingRequests: null,
+      pendingBookingRequestSyncResult: null,
+      pendingBookingRequestSyncVersion: "",
       webAppUrl: "",
       catalog: [],
       selectedCatalogCategory: "ALL",
@@ -3323,6 +3406,8 @@
 
     async function apiPost(payload) {
       const actionKey = String(payload && payload.action || "req");
+      const measureApiRead = !!(loginReadDiagnostics_ && LOGIN_READ_API_ACTIONS_.has(actionKey));
+      const apiReadStartedAt = measureApiRead ? loginPerfNow_() : 0;
       // 客戶端請求附帶 LIFF ID Token，供 GAS 後端驗證；保留既有欄位以維持舊版 API 相容。
       const customerAuthActions = [
         "getCustomerPortalData", "rebindCustomerLineSelf",
@@ -3369,6 +3454,7 @@
           signal: ctrl ? ctrl.signal : undefined
         });
       } catch (netErr) {
+        if (measureApiRead) recordLoginReadMetric_("Apps Script", actionKey, loginPerfNow_() - apiReadStartedAt, null, false);
         const e2 = new Error(netErr && netErr.name === "AbortError"
           ? "連線逾時，請先點右上角「⚡ 同步」確認是否已入帳，再決定是否重送"
           : "網路連線失敗，請檢查網路後再試");
@@ -3382,14 +3468,20 @@
       try {
         data = await res.json();
       } catch (_) {
+        if (measureApiRead) recordLoginReadMetric_("Apps Script", actionKey, loginPerfNow_() - apiReadStartedAt, null, false);
         const e3 = new Error("伺服器回應異常，請稍後再試");
         e3.code = "BAD_RESPONSE";
         throw e3;
       }
       if (data && (data.ok === false || data.error)) {
+        if (measureApiRead) recordLoginReadMetric_("Apps Script", actionKey, loginPerfNow_() - apiReadStartedAt, null, false);
         const err = new Error(data.error || "操作失敗");
         err.code = data.code || "API_ERROR";
         throw err;
+      }
+      if (measureApiRead) {
+        const requestCount = Array.isArray(data && data.requests) ? data.requests.length : null;
+        recordLoginReadMetric_("Apps Script", actionKey, loginPerfNow_() - apiReadStartedAt, requestCount, true);
       }
       return data;
     }
@@ -3578,16 +3670,21 @@
       const pass = document.getElementById("adminPasswordInput").value;
       if (!email || !pass) return;
       const btn = document.getElementById("adminLoginSubmitBtn");
+      beginLoginReadDiagnostics_();
       try {
         setButtonBusy(btn, true, "驗證 Firebase 登入中...");
         setLoading(true, "驗證 Firebase 帳號並載入資料...");
         await loginWithFirebase(email, pass);
+        const diagnostics = finishLoginReadDiagnostics_();
+        const readSummary = loginReadDiagnosticToast_(diagnostics);
         const requestSync = state.pendingBookingRequestSyncResult || { synced: 0, failed: 0 };
-        if (requestSync.failed) showToast("已登入，但客戶異動申請同步失敗；請確認 Apps Script 已更新部署", true);
-        else if (requestSync.synced) showToast(`已登入，並同步 ${requestSync.synced} 筆客戶預約異動申請`);
-        else showToast("已登入馥語美學後台");
+        if (requestSync.failed) showToast(`已登入，但客戶異動申請同步失敗；請確認 Apps Script 已更新部署。${readSummary}`, true);
+        else if (requestSync.synced) showToast(`已登入並同步 ${requestSync.synced} 筆客戶異動申請。${readSummary}`);
+        else showToast(`已登入馥語美學後台。${readSummary}`);
       } catch (err) {
-        showToast(firebaseAuthErrorMessage(err), true);
+        const diagnostics = finishLoginReadDiagnostics_();
+        const readSummary = loginReadDiagnosticToast_(diagnostics);
+        showToast(`${firebaseAuthErrorMessage(err)}${readSummary ? "。" + readSummary : ""}`, true);
       } finally {
         setButtonBusy(btn, false);
         setLoading(false);
@@ -3602,18 +3699,20 @@
 
     async function loginWithFirebase(email, pass) {
       if (!fuyuFirebaseAuth) throw new Error("Firebase 尚未初始化，請重新整理頁面");
-      const cred = await fuyuFirebaseAuth.signInWithEmailAndPassword(email, pass);
-      const token = await cred.user.getIdToken(true);
-      const snap = await apiPost({ action: "verifyAdminAndLoadAll", firebaseIdToken: token });
+      const cred = await measureLoginStage_("Firebase Auth 登入", () => fuyuFirebaseAuth.signInWithEmailAndPassword(email, pass));
+      const snap = await measureLoginStage_("Apps Script 管理員快照", () => apiPost({ action: "verifyAdminAndLoadAll" }));
+      if (loginReadDiagnostics_ && snap && snap.readDiagnostics) loginReadDiagnostics_.server = snap.readDiagnostics;
       state.isAdmin = true;
       state.adminFirebaseUser = cred.user;
       state.adminPassword = "";
       sessionStorage.removeItem("fuyu_admin_pass");
-      applyAdminSnapshot(snap);
-      await syncCustomersFromFirestore_();
-      await syncCatalogAndBlockedFromFirestore_();
-      await syncInitialBookingsFromFirestore_();
-      await syncPendingBookingRequestsToFirestore_();
+      await measureLoginStage_("套用管理員快照", async () => applyAdminSnapshot(snap));
+      await Promise.all([
+        measureLoginStage_("Firestore 會員同步", () => syncCustomersFromFirestore_()),
+        measureLoginStage_("Firestore 價目與禁約同步", () => syncCatalogAndBlockedFromFirestore_()),
+        measureLoginStage_("Firestore 預約日期區間同步", () => syncInitialBookingsFromFirestore_())
+      ]);
+      await measureLoginStage_("待審核申請同步", () => syncPendingBookingRequestsToFirestore_(Array.isArray(snap && snap.pendingRequests) ? snap.pendingRequests : undefined));
       document.getElementById("adminLoginPage").classList.add("hidden");
       document.getElementById("customerView").classList.add("hidden");
       document.getElementById("adminView").classList.remove("hidden");
@@ -3637,7 +3736,10 @@
           forceRefresh: !!forceRefresh
         });
         if (res && res.unchanged) {
-          const requestSync = await syncPendingBookingRequestsToFirestore_();
+          let requestSync = state.pendingBookingRequestSyncResult || { synced: 0, failed: 0 };
+          if (requestSync.failed || !Array.isArray(state.pendingBookingRequests)) {
+            requestSync = await syncPendingBookingRequestsToFirestore_(Array.isArray(state.pendingBookingRequests) ? state.pendingBookingRequests : undefined);
+          }
           updateLastSyncDisplay(formatNowTimeStr());
           if (!silent) {
             if (requestSync.failed) showToast("一般資料已是最新，但客戶異動申請同步失敗；請確認 Apps Script 已更新部署", true);
@@ -3647,10 +3749,12 @@
           return;
         }
         applyAdminSnapshot(res);
-        await syncCustomersFromFirestore_();
-        await syncCatalogAndBlockedFromFirestore_();
-        await syncInitialBookingsFromFirestore_(forceRefresh);
-        const requestSync = await syncPendingBookingRequestsToFirestore_();
+        await Promise.all([
+          syncCustomersFromFirestore_(),
+          syncCatalogAndBlockedFromFirestore_(),
+          syncInitialBookingsFromFirestore_(forceRefresh)
+        ]);
+        const requestSync = await syncPendingBookingRequestsToFirestore_(Array.isArray(res && res.pendingRequests) ? res.pendingRequests : undefined);
         if (!silent) {
           if (requestSync.failed) showToast("一般資料已更新，但客戶異動申請同步失敗；請確認 Apps Script 已更新部署", true);
           else if (requestSync.synced) showToast(`已同步 ${requestSync.synced} 筆客戶預約異動申請`);
@@ -3775,17 +3879,22 @@
     async function loadBookingsFromFirestoreRange_(from, to) {
       if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) throw new Error("Firebase 尚未登入");
       const ref = fuyuFirebaseDb.collection("bookings");
-      let snap = await ref.where("date", ">=", from).where("date", "<=", to).get();
+      let snap = await measureLoginRead_(`bookings.date-range ${from}..${to}`, () => ref.where("date", ">=", from).where("date", "<=", to).get());
       let rows = []; snap.forEach(doc => rows.push(bookingFromFirestore_(doc)));
       // 只在 Firestore 該區間完全沒有資料時，將既有試算表快照播種一次。
       if (!rows.length) {
         const legacy = (state.bookings || []).filter(b => String(b.date || "") >= from && String(b.date || "") <= to);
         if (legacy.length) {
           const batch = fuyuFirebaseDb.batch();
-          legacy.forEach(b => { const x = bookingForFirestore_(b); if (x.id) batch.set(ref.doc(x.id), x, { merge: true }); });
+          const seededById = {};
+          legacy.forEach(b => {
+            const x = bookingForFirestore_(b);
+            if (x.id) seededById[x.id] = x;
+          });
+          Object.keys(seededById).forEach(id => batch.set(ref.doc(id), seededById[id], { merge: true }));
           await batch.commit();
-          snap = await ref.where("date", ">=", from).where("date", "<=", to).get();
-          rows = []; snap.forEach(doc => rows.push(bookingFromFirestore_(doc)));
+          // 批次寫入成功後沿用同區間的 Apps Script 快照，不立即再讀同一段 Firestore。
+          rows = Object.keys(seededById).map(id => bookingFromFirestore_({ id, data: () => seededById[id] }));
         }
       }
       return rows;
@@ -3897,18 +4006,23 @@
       if (!fuyuFirebaseDb || !state.isAdmin) return;
       const sheetCustomers = Array.isArray(state.customers) ? state.customers.slice() : [];
       const ref = fuyuFirebaseDb.collection("customers");
-      const snap = await ref.get();
-      if (snap.empty && sheetCustomers.length) {
-        const batch = fuyuFirebaseDb.batch();
-        sheetCustomers.forEach((customer) => {
-          const profile = customerProfileForFirestore_(customer, customer);
-          if (profile.id) batch.set(ref.doc(profile.id), profile, { merge: true });
-        });
-        await batch.commit();
-      }
-      const fresh = await ref.get();
+      const snap = await measureLoginRead_("customers.collection.get", () => ref.get());
       const byId = {};
-      fresh.forEach((doc) => { const c = customerFromFirestore_(doc); if (c.id) byId[c.id] = c; });
+      if (snap.empty) {
+        if (sheetCustomers.length) {
+          const batch = fuyuFirebaseDb.batch();
+          sheetCustomers.forEach((customer) => {
+            const profile = customerProfileForFirestore_(customer, customer);
+            if (profile.id) {
+              batch.set(ref.doc(profile.id), profile, { merge: true });
+              byId[profile.id] = customerFromFirestore_({ id: profile.id, data: () => profile });
+            }
+          });
+          await batch.commit();
+        }
+      } else {
+        snap.forEach((doc) => { const c = customerFromFirestore_(doc); if (c.id) byId[c.id] = c; });
+      }
       const merged = sheetCustomers.map((sheetCustomer) => ({
         ...sheetCustomer,
         ...(byId[String(sheetCustomer.id)] || {})
@@ -3976,19 +4090,30 @@
       if (!fuyuFirebaseDb || !state.isAdmin) return;
       const catRef = fuyuFirebaseDb.collection("catalog");
       const blkRef = fuyuFirebaseDb.collection("blockedSlots");
-      let [catSnap, blkSnap] = await Promise.all([catRef.get(), blkRef.get()]);
-      if (catSnap.empty && (state.catalog || []).length) {
-        const batch = fuyuFirebaseDb.batch();
-        (state.catalog || []).forEach(item => { const x = normalizeCatalogForFirestore_(item); batch.set(catRef.doc(x.id), x, { merge: true }); });
-        await batch.commit(); catSnap = await catRef.get();
+      const [catSnap, blkSnap] = await Promise.all([
+        measureLoginRead_("catalog.collection.get", () => catRef.get()),
+        measureLoginRead_("blockedSlots.collection.get", () => blkRef.get())
+      ]);
+      if (catSnap.empty) {
+        state.catalog = (state.catalog || []).map(item => normalizeCatalogForFirestore_(item));
+        if (state.catalog.length) {
+          const batch = fuyuFirebaseDb.batch();
+          state.catalog.forEach(item => batch.set(catRef.doc(item.id), item, { merge: true }));
+          await batch.commit();
+        }
+      } else {
+        state.catalog = []; catSnap.forEach(doc => state.catalog.push({ id: doc.id, ...doc.data() }));
       }
-      if (blkSnap.empty && (state.blockedSlots || []).length) {
-        const batch = fuyuFirebaseDb.batch();
-        (state.blockedSlots || []).forEach(item => { const x = normalizeBlockedForFirestore_(item); batch.set(blkRef.doc(x.id), x, { merge: true }); });
-        await batch.commit(); blkSnap = await blkRef.get();
+      if (blkSnap.empty) {
+        state.blockedSlots = (state.blockedSlots || []).map(item => normalizeBlockedForFirestore_(item));
+        if (state.blockedSlots.length) {
+          const batch = fuyuFirebaseDb.batch();
+          state.blockedSlots.forEach(item => batch.set(blkRef.doc(item.id), item, { merge: true }));
+          await batch.commit();
+        }
+      } else {
+        state.blockedSlots = []; blkSnap.forEach(doc => state.blockedSlots.push({ id: doc.id, ...doc.data() }));
       }
-      state.catalog = []; catSnap.forEach(doc => state.catalog.push({ id: doc.id, ...doc.data() }));
-      state.blockedSlots = []; blkSnap.forEach(doc => state.blockedSlots.push({ id: doc.id, ...doc.data() }));
       renderCatalogTab(); renderBlockedSlotsTab();
     }
     async function saveCatalogToFirestore_(item) {
@@ -4052,19 +4177,28 @@
     }
 
     // 只同步 Apps Script 回傳的少量待審核列；逐筆交易避免把已核准狀態覆寫回舊申請。
-    async function syncPendingBookingRequestsToFirestore_() {
+    async function syncPendingBookingRequestsToFirestore_(providedRequests) {
       if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) return { synced: 0, failed: 0 };
-      let response;
-      try {
-        response = await apiPost({ action: "loadPendingBookingRequestsAdmin", password: state.adminPassword });
-      } catch (err) {
-        console.warn("讀取客戶預約異動申請失敗", err);
-        const result = { synced: 0, failed: 1 };
-        state.pendingBookingRequestSyncResult = result;
-        return result;
+      let requests;
+      if (Array.isArray(providedRequests)) {
+        requests = providedRequests;
+      } else {
+        let response;
+        try {
+          // 舊版 Apps Script 相容 fallback；新版快照已含 pendingRequests，不會再多掃一次工作表。
+          response = await apiPost({ action: "loadPendingBookingRequestsAdmin", password: state.adminPassword });
+        } catch (err) {
+          console.warn("讀取客戶預約異動申請失敗", err);
+          const result = { synced: 0, failed: 1 };
+          state.pendingBookingRequestSyncResult = result;
+          return result;
+        }
+        requests = Array.isArray(response && response.requests) ? response.requests : [];
       }
-
-      const requests = Array.isArray(response && response.requests) ? response.requests : [];
+      state.pendingBookingRequests = requests;
+      const syncVersion = String(state.dataVersion || "");
+      const priorResult = state.pendingBookingRequestSyncResult;
+      if (syncVersion && state.pendingBookingRequestSyncVersion === syncVersion && priorResult && !priorResult.failed) return priorResult;
       const updatedBookings = [];
       let failed = 0;
       for (const request of requests) {
@@ -4074,8 +4208,10 @@
         const syncKey = bookingRequestSyncKey_(request);
         const ref = fuyuFirebaseDb.collection("bookings").doc(id);
         try {
-          const updated = await fuyuFirebaseDb.runTransaction(async transaction => {
+          let transactionReadDocuments = 0;
+          const updated = await measureLoginRead_(`bookings.doc.transaction ${id}`, () => fuyuFirebaseDb.runTransaction(async transaction => {
             const doc = await transaction.get(ref);
+            if (doc.exists) transactionReadDocuments++;
             if (!doc.exists) return null;
             const current = doc.data() || {};
             const currentStatus = String(current.status || "").trim();
@@ -4099,7 +4235,7 @@
             if (currentStatus !== targetStatus || currentNote !== note || currentRequestedDate !== requestedDate || currentRequestedStartTime !== requestedStartTime) patch.updatedAt = new Date().toISOString();
             transaction.set(ref, patch, { merge: true });
             return { id, ...current, ...patch };
-          });
+          }), () => transactionReadDocuments);
           if (updated) updatedBookings.push(updated);
         } catch (err) {
           failed++;
@@ -4119,6 +4255,7 @@
       }
       const result = { synced: updatedBookings.length, failed };
       state.pendingBookingRequestSyncResult = result;
+      if (!failed && syncVersion) state.pendingBookingRequestSyncVersion = syncVersion;
       return result;
     }
 
@@ -4139,6 +4276,7 @@
         state.dataVersion = incomingVersion;
       }
       if (Object.prototype.hasOwnProperty.call(snap, "snapshotMeta")) state.snapshotMeta = snap.snapshotMeta || null;
+      if (Object.prototype.hasOwnProperty.call(snap, "pendingRequests")) state.pendingBookingRequests = Array.isArray(snap.pendingRequests) ? snap.pendingRequests : [];
       state.webAppUrl = snap.webAppUrl || state.webAppUrl || "";
       if (Object.prototype.hasOwnProperty.call(snap, "analytics")) state.analytics = snap.analytics || null;
       // 寫入成功後回傳的完整快照應含 bookings／customers；若缺核心欄位視為不完整
