@@ -3356,7 +3356,7 @@
       const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
       const timeoutMs = getTimeoutForAction(actionKey);
       const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
-      const firebaseAdminActions = ["verifyAdminAndLoadAll", "getAdminDeltaSync", "getCustomerPortalPreviewDataAdmin", "saveSiteSettingsAdmin", "saveConsultationQuestionsAdmin", "getSignatureDataAdmin", "loadAdminBookingsRangeAdmin", "getFinanceReportAdmin", "getAdminActivityAdmin", "quickUpdateBookingStatus", "settleBookingAdmin", "revertBookingSettlementAdmin", "saveBookingAdmin", "deleteBookingAdmin", "saveCustomerAdmin", "deleteCustomerAdmin", "resetCustomerLineBindingAdmin", "createCustomerPortalLinkAdmin", "toggleConsultationVisibilityAdmin", "addTopUpAdmin", "refundTopUpAdmin", "transferBalanceAdmin", "issueCouponAdmin", "issueCouponToAllAdmin", "voidCouponAdmin", "deleteCouponAdmin", "saveCouponRuleAdmin", "addExpenseAdmin", "deleteExpenseAdmin", "saveCatalogItemAdmin", "deleteCatalogItemAdmin", "saveBlockedSlotAdmin", "deleteBlockedSlotAdmin", "savePackageAdmin", "usePackageSessionAdmin", "deletePackageAdmin", "savePackageCatalogItemAdmin", "saveTagCatalogAdmin", "renameTagCatalogAdmin", "deletePackageCatalogItemAdmin", "logFirebaseCustomerOperation"];
+      const firebaseAdminActions = ["verifyAdminAndLoadAll", "getAdminDeltaSync", "getCustomerPortalPreviewDataAdmin", "saveSiteSettingsAdmin", "saveConsultationQuestionsAdmin", "getSignatureDataAdmin", "loadAdminBookingsRangeAdmin", "getFinanceReportAdmin", "getAdminActivityAdmin", "quickUpdateBookingStatus", "settleBookingAdmin", "revertBookingSettlementAdmin", "saveBookingAdmin", "deleteBookingAdmin", "saveCustomerAdmin", "deleteCustomerAdmin", "resetCustomerLineBindingAdmin", "createCustomerPortalLinkAdmin", "toggleConsultationVisibilityAdmin", "addTopUpAdmin", "refundTopUpAdmin", "transferBalanceAdmin", "issueCouponAdmin", "issueCouponToAllAdmin", "voidCouponAdmin", "deleteCouponAdmin", "saveCouponRuleAdmin", "addExpenseAdmin", "deleteExpenseAdmin", "saveCatalogItemAdmin", "deleteCatalogItemAdmin", "saveBlockedSlotAdmin", "deleteBlockedSlotAdmin", "savePackageAdmin", "usePackageSessionAdmin", "deletePackageAdmin", "savePackageCatalogItemAdmin", "saveTagCatalogAdmin", "renameTagCatalogAdmin", "deletePackageCatalogItemAdmin", "logFirebaseCustomerOperation", "logFirebaseOperation"];
       if (firebaseAdminActions.indexOf(actionKey) !== -1 && fuyuFirebaseAuth && fuyuFirebaseAuth.currentUser) {
         payload = { ...payload, firebaseIdToken: await fuyuFirebaseAuth.currentUser.getIdToken(false) };
       }
@@ -3608,6 +3608,7 @@
       sessionStorage.removeItem("fuyu_admin_pass");
       applyAdminSnapshot(snap);
       await syncCustomersFromFirestore_();
+      await syncCatalogAndBlockedFromFirestore_();
       document.getElementById("adminLoginPage").classList.add("hidden");
       document.getElementById("customerView").classList.add("hidden");
       document.getElementById("adminView").classList.remove("hidden");
@@ -3637,6 +3638,7 @@
         }
         applyAdminSnapshot(res);
         await syncCustomersFromFirestore_();
+        await syncCatalogAndBlockedFromFirestore_();
         if (!silent) showToast(forceRefresh ? "已重整完成" : "已是最新");
       } catch (err) {
         if (!silent) showToast(err.message || "同步失敗", true);
@@ -3829,6 +3831,80 @@
       state.customers = state.customers.filter(c => String(c.id) !== String(customer.id));
       renderCustomersTab();
       renderHomeTab();
+    }
+
+    function normalizeCatalogForFirestore_(item) {
+      return {
+        id: String(item.id || ("CAT" + Date.now() + Math.random().toString(36).slice(2, 6))),
+        category: String(item.category || "其他"), name: String(item.name || ""),
+        price: safeNumber(item.price, 0), duration: safeNumber(item.duration, 30),
+        active: item.active !== false, customerVisible: item.customerVisible !== false,
+        itemType: String(item.itemType || "服務"), updatedAt: new Date().toISOString()
+      };
+    }
+    function normalizeBlockedForFirestore_(item) {
+      return {
+        id: String(item.id || ("BLK" + Date.now() + Math.random().toString(36).slice(2, 6))),
+        date: String(item.date || ""), startTime: String(item.startTime || ""),
+        endTime: String(item.endTime || ""), fullDay: !!item.fullDay,
+        reason: String(item.reason || "不可預約"), updatedAt: new Date().toISOString()
+      };
+    }
+    async function logFirebaseOperation_(action, detail, before, after) {
+      try {
+        await apiPost({ action: "logFirebaseOperation", payload: {
+          action: action, detail: detail, beforeValue: JSON.stringify(before || {}).slice(0, 160),
+          afterValue: JSON.stringify(after || {}).slice(0, 160)
+        }});
+      } catch (err) { console.warn("Firebase 設定操作紀錄寫入失敗", err); }
+    }
+    async function syncCatalogAndBlockedFromFirestore_() {
+      if (!fuyuFirebaseDb || !state.isAdmin) return;
+      const catRef = fuyuFirebaseDb.collection("catalog");
+      const blkRef = fuyuFirebaseDb.collection("blockedSlots");
+      let [catSnap, blkSnap] = await Promise.all([catRef.get(), blkRef.get()]);
+      if (catSnap.empty && (state.catalog || []).length) {
+        const batch = fuyuFirebaseDb.batch();
+        (state.catalog || []).forEach(item => { const x = normalizeCatalogForFirestore_(item); batch.set(catRef.doc(x.id), x, { merge: true }); });
+        await batch.commit(); catSnap = await catRef.get();
+      }
+      if (blkSnap.empty && (state.blockedSlots || []).length) {
+        const batch = fuyuFirebaseDb.batch();
+        (state.blockedSlots || []).forEach(item => { const x = normalizeBlockedForFirestore_(item); batch.set(blkRef.doc(x.id), x, { merge: true }); });
+        await batch.commit(); blkSnap = await blkRef.get();
+      }
+      state.catalog = []; catSnap.forEach(doc => state.catalog.push({ id: doc.id, ...doc.data() }));
+      state.blockedSlots = []; blkSnap.forEach(doc => state.blockedSlots.push({ id: doc.id, ...doc.data() }));
+      renderCatalogTab(); renderBlockedSlotsTab();
+    }
+    async function saveCatalogToFirestore_(item) {
+      const x = normalizeCatalogForFirestore_(item);
+      const before = (state.catalog || []).find(i => String(i.id) === x.id) || {};
+      await fuyuFirebaseDb.collection("catalog").doc(x.id).set(x, { merge: true });
+      state.catalog = (state.catalog || []).filter(i => String(i.id) !== x.id).concat(x);
+      await logFirebaseOperation_("更新服務價目表", `項目：${x.name}`, before, x);
+      renderCatalogTab(); return x;
+    }
+    async function deleteCatalogFromFirestore_(itemId) {
+      const before = (state.catalog || []).find(i => String(i.id) === String(itemId)) || {};
+      await fuyuFirebaseDb.collection("catalog").doc(String(itemId)).delete();
+      state.catalog = (state.catalog || []).filter(i => String(i.id) !== String(itemId));
+      await logFirebaseOperation_("刪除服務價目表", `項目：${before.name || itemId}`, before, {});
+      renderCatalogTab();
+    }
+    async function saveBlockedToFirestore_(payload) {
+      const x = normalizeBlockedForFirestore_(payload);
+      await fuyuFirebaseDb.collection("blockedSlots").doc(x.id).set(x, { merge: true });
+      state.blockedSlots = (state.blockedSlots || []).filter(i => String(i.id) !== x.id).concat(x);
+      await logFirebaseOperation_("新增不可預約時段", `${x.date} ${x.fullDay ? "整天" : x.startTime + "-" + x.endTime}`, {}, x);
+      renderBlockedSlotsTab(); return x;
+    }
+    async function deleteBlockedFromFirestore_(itemId) {
+      const before = (state.blockedSlots || []).find(i => String(i.id) === String(itemId)) || {};
+      await fuyuFirebaseDb.collection("blockedSlots").doc(String(itemId)).delete();
+      state.blockedSlots = (state.blockedSlots || []).filter(i => String(i.id) !== String(itemId));
+      await logFirebaseOperation_("刪除不可預約時段", `${before.date || ""}`, before, {});
+      renderBlockedSlotsTab();
     }
 
     function applyAdminSnapshot(snap, fromLocalCache = false) {
@@ -10292,8 +10368,7 @@
       try {
         setButtonBusy(btn, true, "儲存中...");
         setLoading(true, "儲存價目中...");
-        const snap = await apiPost({ action: "saveCatalogItemAdmin", password: state.adminPassword, item });
-        applyAdminSnapshot(snap);
+        await saveCatalogToFirestore_(item);
         closeCatalogModal();
         showToast("已儲存項目");
       } catch (err) {
@@ -10308,8 +10383,7 @@
       if (!confirm("確定要刪除此項目嗎？")) return;
       try {
         setLoading(true, "刪除項目中...");
-        const snap = await apiPost({ action: "deleteCatalogItemAdmin", password: state.adminPassword, itemId });
-        applyAdminSnapshot(snap);
+        await deleteCatalogFromFirestore_(itemId);
         showToast("已刪除項目");
       } catch (err) {
         showToast(err.message || "刪除失敗", true);
@@ -10468,8 +10542,7 @@
       try {
         setButtonBusy(btn, true, "儲存中...");
         setLoading(true, "設定禁約時段中...");
-        const snap = await apiPost({ action: "saveBlockedSlotAdmin", password: state.adminPassword, payload });
-        applyAdminSnapshot(snap);
+        await saveBlockedToFirestore_(payload);
         closeBlockedModal();
         showToast("已新增禁止預約時段，首頁月曆已同步標示");
       } catch (err) {
@@ -10484,8 +10557,7 @@
       if (!confirm("確定要刪除此筆禁約時段嗎？")) return;
       try {
         setLoading(true, "刪除禁約中...");
-        const snap = await apiPost({ action: "deleteBlockedSlotAdmin", password: state.adminPassword, blockId });
-        applyAdminSnapshot(snap);
+        await deleteBlockedFromFirestore_(blockId);
         if (keepModalOpen) {
           renderBlockedModalExistingDateSlots();
         }
