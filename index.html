@@ -3698,6 +3698,31 @@
       return d >= meta.bookingFrom && d <= meta.bookingTo;
     }
 
+    async function writeBookingToFirestore_(payload, previousBooking) {
+      if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) throw new Error("Firebase 登入狀態已失效，請重新登入");
+      const id = String(payload.id || ("BK" + Date.now() + Math.random().toString(36).slice(2, 7))).trim();
+      const booking = bookingForFirestore_({
+        ...payload, id,
+        createdAt: String((previousBooking && previousBooking.createdAt) || new Date().toISOString())
+      });
+      delete booking.forceBlocked;
+      await fuyuFirebaseDb.collection("bookings").doc(id).set(booking, { merge: true });
+      const map = {}; (state.bookings || []).forEach(b => { if (b && b.id) map[String(b.id)] = b; });
+      map[id] = booking;
+      state.bookings = Object.keys(map).map(k => map[k]);
+      await logFirebaseOperation_(previousBooking ? "修改預約" : "新增預約", `${booking.date} ${booking.startTime} ${booking.customerName || ""}`, previousBooking || {}, booking);
+      renderHomeTab();
+      return booking;
+    }
+
+    async function deleteBookingFromFirestore_(booking) {
+      if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) throw new Error("Firebase 登入狀態已失效，請重新登入");
+      await fuyuFirebaseDb.collection("bookings").doc(String(booking.id)).delete();
+      await logFirebaseOperation_("取消預約", `${booking.date || ""} ${booking.startTime || ""} ${booking.customerName || ""}`, booking, {});
+      state.bookings = (state.bookings || []).filter(b => String(b.id) !== String(booking.id));
+      renderHomeTab();
+    }
+
     function bookingForFirestore_(booking) {
       const out = { ...(booking || {}) };
       out.id = String(out.id || "").trim();
@@ -3751,6 +3776,8 @@
       const to = ym + "-" + String(lastDay).padStart(2, "0");
       const key = from + "|" + to;
       if (state.bookingRangeLoaded && state.bookingRangeLoaded[key]) return;
+      state.bookingFirestoreLoaded = state.bookingFirestoreLoaded || {};
+      if (state.bookingFirestoreLoaded[key]) return;
       try {
         if (!silent) setLoading(true, "載入該月歷史預約...");
         let loadedFromFirestore = false;
@@ -3770,6 +3797,7 @@
         }
         if (!state.bookingRangeLoaded) state.bookingRangeLoaded = {};
         state.bookingRangeLoaded[key] = true;
+        state.bookingFirestoreLoaded[key] = true;
         // 擴展本地 window 標記，減少重複請求
         if (state.snapshotMeta) {
           if (!state.snapshotMeta.bookingFrom || from < state.snapshotMeta.bookingFrom) state.snapshotMeta.bookingFrom = from;
@@ -4003,6 +4031,7 @@
         state.bookings = snap.bookings || [];
         // 全量／首包替換時重設「已補載月份」標記
         state.bookingRangeLoaded = {};
+        state.bookingFirestoreLoaded = {};
       }
       if (Object.prototype.hasOwnProperty.call(snap, "transactions")) state.transactions = snap.transactions || [];
       if (Object.prototype.hasOwnProperty.call(snap, "expenses")) state.expenses = snap.expenses || [];
@@ -7015,8 +7044,7 @@
       try {
         setButtonBusy(btn, true, "儲存中...");
         setLoading(true, "儲存預約中...");
-        const saveResult = await apiPost({ action: "saveBookingAdmin", password: state.adminPassword, payload });
-        applyBookingSaveResult(saveResult);
+        await writeBookingToFirestore_(payload, prevBooking);
 
         const becameCompleted = newStatus === "已完成" && (!prevBooking || prevBooking.status !== "已完成");
         closeBookingModal();
@@ -7104,10 +7132,15 @@
             if (["現金", "轉帳"].indexOf(String(refundMethod || "").trim()) === -1) return showToast("退款方式僅接受「現金」或「轉帳」", true);
           }
         }
-        const snap = await apiPost({ action: "deleteBookingAdmin", password: state.adminPassword, bookingId: bkId, cashRefundAmount, refundMethod });
-        await ensureSnapshotFresh(snap, { expectBookingGone: bkId });
+        if (booking && booking.status === "已完成") {
+          // 已完成預約涉及退款、儲值、套票與帳務，暫時保留 Apps Script 原子流程。
+          const snap = await apiPost({ action: "deleteBookingAdmin", password: state.adminPassword, bookingId: bkId, cashRefundAmount, refundMethod });
+          await ensureSnapshotFresh(snap, { expectBookingGone: bkId });
+        } else {
+          await deleteBookingFromFirestore_(booking);
+        }
         closeBookingModal();
-        showToast("已刪除預約");
+        showToast("已取消預約");
       } catch (err) {
         showToast(err.message || "刪除失敗", true);
       } finally {
