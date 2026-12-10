@@ -11188,6 +11188,8 @@
     }
 
     async function loadCustomerPortalData() {
+      const diagnosticStartedAt = loginPerfNow_();
+      const diagnosticStartedWall = new Date().toISOString();
       try {
         setLoading(true, "載入您的專屬美學資料...");
         const data = await apiPost({
@@ -11216,7 +11218,27 @@
           state.portalCid = data.customer.id;
         }
         renderCustomerPortalView();
+        const diagnosticBookings = Array.isArray(data.bookings) ? data.bookings : [];
+        const diagnosticStatuses = {};
+        diagnosticBookings.forEach((booking) => {
+          const status = String(booking && booking.status || "(空)").trim() || "(空)";
+          diagnosticStatuses[status] = (diagnosticStatuses[status] || 0) + 1;
+        });
+        window.__fuyuCustomerPortalDiagnostics = {
+          startedAt: diagnosticStartedWall,
+          totalMs: Math.round(loginPerfNow_() - diagnosticStartedAt),
+          bookingReadSource: String(data.bookingReadSource || "unknown"),
+          bookingCount: diagnosticBookings.length,
+          statusCounts: diagnosticStatuses
+        };
+        console.info("[馥語效能] 會員頁載入", window.__fuyuCustomerPortalDiagnostics);
       } catch (err) {
+        window.__fuyuCustomerPortalDiagnostics = {
+          startedAt: diagnosticStartedWall,
+          totalMs: Math.round(loginPerfNow_() - diagnosticStartedAt),
+          ok: false,
+          errorName: String(err && err.name || "Error")
+        };
         showToast(err.message || "載入會員資料失敗", true);
       } finally {
         setLoading(false);
