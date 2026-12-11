@@ -3071,18 +3071,18 @@
   </div>
 
   <script>
-    const API_URL = "YOUR_TEST_GAS_WEB_APP_URL";
+    const API_URL = "https://script.google.com/macros/s/AKfycbzvobWMdW_reX803Sn0lldJZF0VfSVkr0tWI1oDAr8urJK3hZ0964mAcxqaq1W27VA-Jg/exec";
 
     // 管理端以 Firebase Auth 驗證；預約資料改由 Apps Script 寫入 Sheets 並排入 Firestore outbox。
     // 會員端預約只經 Apps Script；會員端不直接讀寫 Firestore。
     const FUYU_FIREBASE_CONFIG = {
-      apiKey: "YOUR_TEST_FIREBASE_API_KEY",
-      authDomain: "YOUR_TEST_FIREBASE_PROJECT_ID.firebaseapp.com",
-      projectId: "YOUR_TEST_FIREBASE_PROJECT_ID",
-      storageBucket: "YOUR_TEST_FIREBASE_PROJECT_ID.firebasestorage.app",
-      messagingSenderId: "YOUR_TEST_FIREBASE_MESSAGING_SENDER_ID",
-      appId: "YOUR_TEST_FIREBASE_APP_ID",
-      measurementId: "YOUR_TEST_FIREBASE_MEASUREMENT_ID"
+      apiKey: "AIzaSyAP2Ic0J2FFilB4w9lnsR8XWeh3Aqghvpw",
+      authDomain: "fuyu-bded0.firebaseapp.com",
+      projectId: "fuyu-bded0",
+      storageBucket: "fuyu-bded0.firebasestorage.app",
+      messagingSenderId: "490747794171",
+      appId: "1:490747794171:web:f71852f325e33cb69e165e",
+      measurementId: "G-X7ZWRLGJ41"
     };
     let fuyuFirebaseApp = null;
     let fuyuFirebaseDb = null;
@@ -8199,7 +8199,7 @@
       const params = new URLSearchParams({ mode: "customer", cid: String(cid || "") });
       if (token) params.set("invite", token);
       if (forceRebind) params.set("rebind", "1");
-      return `https://liff.line.me/YOUR_TEST_LIFF_ID?${params.toString()}`;
+      return `https://liff.line.me/2012824784-i6kSt5ow?${params.toString()}`;
     }
 
     async function createAndCopyCustomerLink(customerId, linkType) {
@@ -11197,7 +11197,7 @@
       }
       if (!liffInitPromise) {
         // 共用同一個初始化 Promise；若初始化失敗，清除 Promise 以便使用者重試。
-        liffInitPromise = window.liff.init({ liffId: "YOUR_TEST_LIFF_ID" })
+        liffInitPromise = window.liff.init({ liffId: "2012824784-i6kSt5ow" })
           .catch((err) => {
             liffInitPromise = null;
             throw err;
