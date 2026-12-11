@@ -1120,7 +1120,10 @@
         </div>
         <div>
           <label class="block text-xs font-bold text-[#4a382f] mb-1.5">登入密碼</label>
-          <input type="password" id="adminPasswordInput" required autocomplete="current-password" placeholder="請輸入 Firebase 登入密碼" class="w-full px-4 py-3 rounded-2xl border border-[#decbb9] text-sm bg-white focus:outline-none focus:border-[#8c5e43]" />
+          <div class="relative">
+            <input type="password" id="adminPasswordInput" required autocomplete="current-password" placeholder="請輸入 Firebase 登入密碼" class="w-full px-4 py-3 pr-16 rounded-2xl border border-[#decbb9] text-sm bg-white focus:outline-none focus:border-[#8c5e43]" />
+            <button type="button" id="toggleAdminPasswordBtn" onclick="toggleAdminPasswordVisibility()" aria-pressed="false" aria-label="顯示密碼" class="absolute inset-y-0 right-3 my-auto h-9 px-2 text-xs font-bold text-[#8c5e43] hover:text-[#5c3b2b]">顯示</button>
+          </div>
         </div>
         <button type="submit" id="adminLoginSubmitBtn" class="w-full py-3 rounded-2xl text-sm font-bold btn-primary shadow">
           登入管理系統
@@ -3068,18 +3071,18 @@
   </div>
 
   <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbzvobWMdW_reX803Sn0lldJZF0VfSVkr0tWI1oDAr8urJK3hZ0964mAcxqaq1W27VA-Jg/exec";
+    const API_URL = "YOUR_TEST_GAS_WEB_APP_URL";
 
     // 管理端以 Firebase Auth 驗證；預約資料改由 Apps Script 寫入 Sheets 並排入 Firestore outbox。
     // 會員端預約只經 Apps Script；會員端不直接讀寫 Firestore。
     const FUYU_FIREBASE_CONFIG = {
-      apiKey: "AIzaSyAP2Ic0J2FFilB4w9lnsR8XWeh3Aqghvpw",
-  authDomain: "fuyu-bded0.firebaseapp.com",
-  projectId: "fuyu-bded0",
-  storageBucket: "fuyu-bded0.firebasestorage.app",
-  messagingSenderId: "490747794171",
-  appId: "1:490747794171:web:f71852f325e33cb69e165e",
-  measurementId: "G-X7ZWRLGJ41"
+      apiKey: "YOUR_TEST_FIREBASE_API_KEY",
+      authDomain: "YOUR_TEST_FIREBASE_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_TEST_FIREBASE_PROJECT_ID",
+      storageBucket: "YOUR_TEST_FIREBASE_PROJECT_ID.firebasestorage.app",
+      messagingSenderId: "YOUR_TEST_FIREBASE_MESSAGING_SENDER_ID",
+      appId: "YOUR_TEST_FIREBASE_APP_ID",
+      measurementId: "YOUR_TEST_FIREBASE_MEASUREMENT_ID"
     };
     let fuyuFirebaseApp = null;
     let fuyuFirebaseDb = null;
@@ -3439,6 +3442,7 @@
         "settleBookingAdmin", "revertBookingSettlementAdmin", "saveBookingAdmin", "deleteBookingAdmin",
         "addTopUpAdmin", "refundTopUpAdmin", "transferBalanceAdmin",
         "addExpenseAdmin", "savePackageAdmin", "usePackageSessionAdmin",
+        "saveCustomerAdmin", "deleteCustomerAdmin",
         "submitCustomerConsultation",
         "requestCustomerBookingChange", "mirrorBookingToCustomerPortalAdmin"
       ].indexOf(actionKey) !== -1;
@@ -3650,6 +3654,17 @@
       document.getElementById("adminLoginPage").classList.remove("hidden");
       document.getElementById("modeSubtitle").textContent = "管理員登入";
       setTimeout(() => document.getElementById("adminEmailInput").focus(), 50);
+    }
+
+    function toggleAdminPasswordVisibility() {
+      const input = document.getElementById("adminPasswordInput");
+      const button = document.getElementById("toggleAdminPasswordBtn");
+      if (!input || !button) return;
+      const showPassword = input.type === "password";
+      input.type = showPassword ? "text" : "password";
+      button.textContent = showPassword ? "隱藏" : "顯示";
+      button.setAttribute("aria-pressed", showPassword ? "true" : "false");
+      button.setAttribute("aria-label", showPassword ? "隱藏密碼" : "顯示密碼");
     }
 
     async function handleAdminLogin(e) {
@@ -3919,61 +3934,12 @@
       }
     }
 
-    const FIRESTORE_CUSTOMER_PROFILE_FIELDS = ["id", "name", "lineDisplayName", "nickname", "contact", "birthday", "address", "privateNote", "tags", "lineUserId", "createdAt", "updatedAt"];
-
-    function customerProfileForFirestore_(data, existing) {
-      const src = { ...(existing || {}), ...(data || {}) };
-      const out = {};
-      FIRESTORE_CUSTOMER_PROFILE_FIELDS.forEach((key) => {
-        if (src[key] !== undefined && src[key] !== null) out[key] = String(src[key]);
-      });
-      out.id = String(src.id || "").trim();
-      out.updatedAt = new Date().toISOString();
-      return out;
-    }
-
     function firestoreBusinessFieldsEqual_(a, b, fields) {
       return (fields || []).every(key => {
         const left = a && a[key] != null ? a[key] : "";
         const right = b && b[key] != null ? b[key] : "";
         return String(left) === String(right);
       });
-    }
-
-    function customerFromFirestore_(doc) {
-      const d = doc && doc.data ? doc.data() : {};
-      return {
-        id: String(d.id || (doc && doc.id) || ""),
-        name: String(d.name || ""),
-        lineDisplayName: sanitizeLineDisplayName(d.lineDisplayName),
-        nickname: String(d.nickname || ""),
-        contact: String(d.contact || ""),
-        birthday: String(d.birthday || ""),
-        address: String(d.address || ""),
-        privateNote: String(d.privateNote || ""),
-        tags: String(d.tags || ""),
-        lineUserId: String(d.lineUserId || ""),
-        createdAt: String(d.createdAt || ""),
-        updatedAt: String(d.updatedAt || "")
-      };
-    }
-
-    async function logFirebaseCustomerOperation_(action, customer, before, after) {
-      try {
-        await apiPost({
-          action: "logFirebaseCustomerOperation",
-          payload: {
-            action: action,
-            customerId: customer && customer.id,
-            customerName: customer && customer.name,
-            beforeValue: JSON.stringify(before || {}).slice(0, 160),
-            afterValue: JSON.stringify(after || {}).slice(0, 160),
-            detail: "會員主檔已由 Firebase Firestore 更新"
-          }
-        });
-      } catch (err) {
-        console.warn("Firebase 會員操作紀錄寫入失敗", err);
-      }
     }
 
     async function ensureAdminFirestoreLoaded_(key, loader, forceRefresh = false) {
@@ -3989,69 +3955,34 @@
       return promise;
     }
 
-    function syncCustomersFromFirestore_(forceRefresh = false) {
-      return ensureAdminFirestoreLoaded_("customers", loadCustomersFromFirestore_, forceRefresh);
+    // 會員主檔來自 Apps Script 的 Google 試算表管理快照；此處不再讀取 Firestore customers。
+    function syncCustomersFromFirestore_() {
+      adminFirestoreLoaded_.customers = true;
+      adminFirestoreLoadedAt_.customers = Date.now();
+      return Promise.resolve(Array.isArray(state.customers) ? state.customers : []);
     }
 
-    async function loadCustomersFromFirestore_() {
-      if (!fuyuFirebaseDb || !state.isAdmin) return;
-      const sheetCustomers = Array.isArray(state.customers) ? state.customers.slice() : [];
-      const ref = fuyuFirebaseDb.collection("customers");
-      const snap = await measureLoginRead_("customers.collection.get", () => ref.get());
-      const byId = {};
-      if (snap.empty) {
-        if (sheetCustomers.length) {
-          const batch = fuyuFirebaseDb.batch();
-          sheetCustomers.forEach((customer) => {
-            const profile = customerProfileForFirestore_(customer, customer);
-            if (profile.id) {
-              batch.set(ref.doc(profile.id), profile, { merge: true });
-              byId[profile.id] = customerFromFirestore_({ id: profile.id, data: () => profile });
-            }
-          });
-          await batch.commit();
-        }
-      } else {
-        snap.forEach((doc) => { const c = customerFromFirestore_(doc); if (c.id) byId[c.id] = c; });
+    async function saveCustomerProfileToSheet_(data) {
+      if (!state.isAdmin || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) {
+        throw new Error("Firebase 管理員登入狀態已失效，請重新登入");
       }
-      const merged = sheetCustomers.map((sheetCustomer) => ({
-        ...sheetCustomer,
-        ...(byId[String(sheetCustomer.id)] || {})
-      }));
-      Object.keys(byId).forEach((id) => {
-        if (!merged.some((c) => String(c.id) === id)) merged.push(byId[id]);
+      const result = await apiPost({ action: "saveCustomerAdmin", data: data || {} });
+      await applyMutationResult(result, { customerId: String((data || {}).id || "") });
+      const saved = (state.customers || []).find(c => String(c.id) === String((data || {}).id));
+      if (!saved) throw new Error("會員資料已送出，但回傳資料未包含該會員；請重新同步確認");
+      return saved;
+    }
+
+    async function deleteCustomerProfileFromSheet_(customer, confirmName) {
+      if (!state.isAdmin || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) {
+        throw new Error("Firebase 管理員登入狀態已失效，請重新登入");
+      }
+      const result = await apiPost({
+        action: "deleteCustomerAdmin",
+        payload: { customerId: String(customer && customer.id || ""), confirmName: String(confirmName || "") }
       });
-      state.customers = merged;
-      state.customers.forEach(c => { c.visitCount = getCustomerEffectiveVisitCount(c); });
-      renderCustomersTab();
-      renderHomeTab();
-      return merged;
-    }
-
-    async function saveCustomerProfileToFirestore_(data) {
-      if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) throw new Error("Firebase 登入狀態已失效，請重新登入");
-      const existing = (state.customers || []).find(c => String(c.id) === String(data.id));
-      if (!existing) throw new Error("找不到會員資料");
-      const profile = customerProfileForFirestore_(data, existing);
-      const before = customerProfileForFirestore_(existing, existing);
-      const customerFields = ["id", "name", "lineDisplayName", "nickname", "contact", "birthday", "address", "privateNote", "tags", "lineUserId", "createdAt"];
-      if (firestoreBusinessFieldsEqual_(before, profile, customerFields)) return existing;
-      await fuyuFirebaseDb.collection("customers").doc(profile.id).set(profile, { merge: true });
-      const merged = { ...existing, ...profile };
-      state.customers = state.customers.map(c => String(c.id) === String(profile.id) ? merged : c);
-      await logFirebaseCustomerOperation_("更新會員主檔", merged, before, profile);
-      renderCustomersTab();
-      renderHomeTab();
-      return merged;
-    }
-
-    async function deleteCustomerProfileFromFirestore_(customer) {
-      if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) throw new Error("Firebase 登入狀態已失效，請重新登入");
-      await fuyuFirebaseDb.collection("customers").doc(String(customer.id)).delete();
-      await logFirebaseCustomerOperation_("刪除會員主檔", customer, customerProfileForFirestore_(customer, customer), {});
-      state.customers = state.customers.filter(c => String(c.id) !== String(customer.id));
-      renderCustomersTab();
-      renderHomeTab();
+      await applyMutationResult(result);
+      return result;
     }
 
     function normalizeCatalogForFirestore_(item) {
@@ -8149,7 +8080,7 @@
       };
       try {
         setLoading(true, "更新標籤中...");
-        await saveCustomerProfileToFirestore_(data);
+        await saveCustomerProfileToSheet_(data);
         openCustomerDetailModal(customerId);
         showToast("已更新標籤");
         return true;
@@ -8218,7 +8149,7 @@
       try {
         setButtonBusy(btn, true, "儲存中...");
         setLoading(true, "儲存會員資料中...");
-        await saveCustomerProfileToFirestore_(data);
+        await saveCustomerProfileToSheet_(data);
         closeCustomerEditModal();
         showToast("已儲存會員資料");
       } catch (err) {
@@ -8249,7 +8180,7 @@
       if (!confirm("最後確認：確定永久刪除「" + (cust.name || "") + "」？")) return;
       try {
         setLoading(true, "刪除會員中...");
-        await deleteCustomerProfileFromFirestore_(cust);
+        await deleteCustomerProfileFromSheet_(cust, String(typed).trim());
         // 刪除後不應再找到該會員
         if ((state.customers || []).some(c => String(c.id) === String(cust.id))) {
           await refreshAdminData(true, true);
@@ -8268,7 +8199,7 @@
       const params = new URLSearchParams({ mode: "customer", cid: String(cid || "") });
       if (token) params.set("invite", token);
       if (forceRebind) params.set("rebind", "1");
-      return `https://liff.line.me/2012824784-i6kSt5ow?${params.toString()}`;
+      return `https://liff.line.me/YOUR_TEST_LIFF_ID?${params.toString()}`;
     }
 
     async function createAndCopyCustomerLink(customerId, linkType) {
@@ -11266,7 +11197,7 @@
       }
       if (!liffInitPromise) {
         // 共用同一個初始化 Promise；若初始化失敗，清除 Promise 以便使用者重試。
-        liffInitPromise = window.liff.init({ liffId: "2012824784-i6kSt5ow" })
+        liffInitPromise = window.liff.init({ liffId: "YOUR_TEST_LIFF_ID" })
           .catch((err) => {
             liffInitPromise = null;
             throw err;
