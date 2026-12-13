@@ -4,12 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>馥語美學｜預約與會員營運系統</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-  <!-- Firebase 第 1 階段：只初始化 Web SDK，不改變既有 Apps Script 資料流程 -->
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <link rel="stylesheet" href="./styles.generated.css" />
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", sans-serif;
@@ -3087,21 +3082,44 @@
     let fuyuFirebaseApp = null;
     let fuyuFirebaseDb = null;
     let fuyuFirebaseAuth = null;
-    try {
-      if (window.firebase && !firebase.apps.length) {
-        fuyuFirebaseApp = firebase.initializeApp(FUYU_FIREBASE_CONFIG);
-      } else if (window.firebase) {
-        fuyuFirebaseApp = firebase.app();
+    let fuyuFirebaseInitPromise = null;
+    const loadedExternalScripts_ = new Map();
+    function loadExternalScriptOnce_(src) {
+      if (loadedExternalScripts_.has(src)) return loadedExternalScripts_.get(src);
+      const promise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = src;
+        script.async = true;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error("必要元件載入失敗，請確認網路連線後重試。"));
+        document.head.appendChild(script);
+      });
+      loadedExternalScripts_.set(src, promise);
+      promise.catch(() => loadedExternalScripts_.delete(src));
+      return promise;
+    }
+    async function ensureFirebaseInitialized_() {
+      if (fuyuFirebaseAuth && fuyuFirebaseDb) return;
+      if (!fuyuFirebaseInitPromise) {
+        fuyuFirebaseInitPromise = (async () => {
+          try {
+            await loadExternalScriptOnce_("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js");
+            await loadExternalScriptOnce_("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js");
+            await loadExternalScriptOnce_("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js");
+            if (!window.firebase) throw new Error("Firebase SDK 載入失敗");
+            fuyuFirebaseApp = firebase.apps.length ? firebase.app() : firebase.initializeApp(FUYU_FIREBASE_CONFIG);
+            fuyuFirebaseDb = firebase.firestore();
+            fuyuFirebaseAuth = firebase.auth();
+            window.fuyuFirebase = { app: fuyuFirebaseApp, db: fuyuFirebaseDb, auth: fuyuFirebaseAuth, ready: true };
+          } catch (firebaseErr) {
+            fuyuFirebaseInitPromise = null;
+            window.fuyuFirebase = { ready: false, error: String(firebaseErr && firebaseErr.message || firebaseErr) };
+            console.error("[Firebase] 初始化失敗", firebaseErr);
+            throw firebaseErr;
+          }
+        })();
       }
-      if (fuyuFirebaseApp) {
-        fuyuFirebaseDb = firebase.firestore();
-        fuyuFirebaseAuth = firebase.auth();
-        window.fuyuFirebase = { app: fuyuFirebaseApp, db: fuyuFirebaseDb, auth: fuyuFirebaseAuth, ready: true };
-        console.info("[Firebase] Web SDK 初始化成功；管理端預約寫入由 Apps Script outbox 同步至 Firestore");
-      }
-    } catch (firebaseErr) {
-      window.fuyuFirebase = { ready: false, error: String(firebaseErr && firebaseErr.message || firebaseErr) };
-      console.error("[Firebase] 初始化失敗", firebaseErr);
+      return fuyuFirebaseInitPromise;
     }
 
     const ADMIN_LOCAL_CACHE_KEY = "fuyu_admin_snapshot_cache_v4";
@@ -3676,7 +3694,8 @@
       beginLoginReadDiagnostics_();
       try {
         setButtonBusy(btn, true, "驗證 Firebase 登入中...");
-        setLoading(true, "驗證 Firebase 帳號並載入資料...");
+        setLoading(true, "載入登入元件並驗證 Firebase 帳號...");
+        await ensureFirebaseInitialized_();
         await loginWithFirebase(email, pass);
         const diagnostics = finishLoginReadDiagnostics_();
         const readSummary = loginReadDiagnosticToast_(diagnostics);
@@ -3710,8 +3729,6 @@
       state.adminPassword = "";
       sessionStorage.removeItem("fuyu_admin_pass");
       await measureLoginStage_("套用管理員快照", async () => applyAdminSnapshot(snap));
-      await measureLoginStage_("Firestore 預約日期區間同步", () => syncInitialBookingsFromFirestore_());
-        await measureLoginStage_("待審核申請載入", () => syncPendingBookingRequestsToFirestore_(Array.isArray(snap && snap.pendingRequests) ? snap.pendingRequests : undefined));
       document.getElementById("adminLoginPage").classList.add("hidden");
       document.getElementById("customerView").classList.add("hidden");
       document.getElementById("adminView").classList.remove("hidden");
@@ -3719,6 +3736,15 @@
       document.getElementById("adminHeaderActions").classList.remove("hidden");
       document.getElementById("modeSubtitle").textContent = "管理員模式（Firebase）";
       switchAdminTab("home");
+
+      // 快照已經包含可用資料；次要的 Firestore 同步在背景更新，不阻擋進入後台。
+      Promise.allSettled([
+        syncInitialBookingsFromFirestore_(),
+        syncPendingBookingRequestsToFirestore_(Array.isArray(snap && snap.pendingRequests) ? snap.pendingRequests : undefined)
+      ]).then((results) => {
+        const failed = results.some((r) => r.status === "rejected" || (r.status === "fulfilled" && r.value && r.value.failed));
+        if (failed) showToast("已登入；部分即時資料同步失敗，請稍後使用同步功能重試", true);
+      });
     }
 
     // 增量刷新（比對 dataVersion，資料未變動時免下載完整快照；forceRefresh=true 時強制重載試算表）
@@ -11192,6 +11218,9 @@
     }
 
     async function ensureLiffInitialized() {
+      if (!window.liff) {
+        await loadExternalScriptOnce_("https://static.line-scdn.net/liff/edge/2/sdk.js");
+      }
       if (!window.liff || typeof window.liff.init !== "function") {
         throw new Error("LINE 登入元件載入失敗，請重新整理頁面後再試。");
       }
