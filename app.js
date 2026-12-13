@@ -3131,6 +3131,7 @@
         btn.className = `st-pay-card p-2.5 rounded-2xl border text-left transition ${active
           ? "bg-[#8c5e43] text-white border-[#8c5e43] shadow-sm"
           : "bg-white text-[#4a382f] border-[#e0d2c3] hover:bg-[#faf6f2]"}`;
+        if (btn.disabled) btn.className += " st-pay-card--off";
       });
     }
 
@@ -3235,7 +3236,41 @@
       openPackageModal(b.customerId, b.customerName);
     }
 
+    function getSettlePayAvailability_() {
+      const bkId = document.getElementById("st_bookingId").value;
+      const b = (state.bookings || []).find(x => String(x.id) === String(bkId));
+      const cust = b && b.customerId ? (state.customers || []).find(c => String(c.id) === String(b.customerId)) : null;
+      const balance = cust ? safeNumber(cust.balance, 0) : 0;
+      const pkgSel = document.getElementById("st_packageId");
+      const pkgCount = pkgSel ? Array.from(pkgSel.options).filter(o => o.value).length : 0;
+      return {
+        stored: { ok: !!cust && balance > 0, text: !cust ? "非會員散客" : (balance > 0 ? `餘額 $${balance.toLocaleString()}` : "無儲值金") },
+        pkg: { ok: !!cust && pkgCount > 0, text: !cust ? "非會員散客" : (pkgCount > 0 ? `可用 ${pkgCount} 張` : "無可用套票") }
+      };
+    }
+
+    function applySettlePayGuards_() {
+      const av = getSettlePayAvailability_();
+      const sel = document.getElementById("st_payMethod");
+      document.querySelectorAll("#st_payMethodCards .st-pay-card").forEach(btn => {
+        const m = String(btn.getAttribute("data-pay-method") || "");
+        const info = m === "扣儲值金" ? av.stored : (m === "三堂套票" ? av.pkg : null);
+        if (!info) return;
+        const sub = btn.querySelector("span:last-child");
+        if (sub && !btn.dataset.origSub) btn.dataset.origSub = sub.textContent;
+        btn.disabled = !info.ok;
+        btn.setAttribute("aria-disabled", info.ok ? "false" : "true");
+        if (sub) sub.textContent = info.ok ? info.text : `${info.text}・無法使用`;
+      });
+      if (sel && ((sel.value === "扣儲值金" && !av.stored.ok) || (sel.value === "三堂套票" && !av.pkg.ok))) {
+        const was = sel.value;
+        sel.value = "現金";
+        showToast(`${was === "扣儲值金" ? "此客人沒有儲值金" : "此客人沒有可用套票"}，已改為現金收款`, false);
+      }
+    }
+
     function onSettlePayMethodChange() {
+      applySettlePayGuards_();
       const method = document.getElementById("st_payMethod").value;
       const hint = document.getElementById("st_memberBalanceHint");
       const splitBox = document.getElementById("st_splitCashBox");
@@ -4899,9 +4934,10 @@
         return;
       }
 
-      const pageSize = window.matchMedia("(max-width: 640px)").matches ? 20 : 50;
+      const pageSize = window.matchMedia("(max-width: 640px)").matches ? 30 : 50;
       const sig = q + "|" + filter;
-      if (window.__custListSig !== sig) { window.__custListSig = sig; window.__custListLimit = pageSize; }
+      const sigChanged = window.__custListSig !== sig;
+      if (sigChanged) { window.__custListSig = sig; window.__custListLimit = pageSize; }
       let limit = Math.max(window.__custListLimit || pageSize, pageSize);
       if (state.selectedCustomerId) {
         const selIdx = filtered.findIndex(c => String(c.id) === String(state.selectedCustomerId));
@@ -4909,6 +4945,7 @@
       }
       const shown = filtered.slice(0, limit);
       const remain = filtered.length - shown.length;
+      const keepScroll = sigChanged ? 0 : container.scrollTop;
       container.innerHTML = shown.map(c => {
         const id = String(c.id);
         const lineName = sanitizeLineDisplayName(c.lineDisplayName);
@@ -4928,10 +4965,20 @@
       }).join("") + (remain > 0
         ? `<button type="button" class="fy-roster-more" onclick="showMoreCustomers()">顯示更多（已顯示 ${shown.length} / ${filtered.length}，還有 ${remain} 位）</button>`
         : (filtered.length > pageSize ? `<div class="fy-roster-end">已顯示全部 ${filtered.length} 位</div>` : ""));
+      container.scrollTop = keepScroll;
+      bindCustomerListAutoLoad_(container);
+    }
+
+    function bindCustomerListAutoLoad_(el) {
+      if (el.__autoLoadBound) return;
+      el.__autoLoadBound = true;
+      el.addEventListener("scroll", () => {
+        if (el.scrollTop + el.clientHeight >= el.scrollHeight - 160 && el.querySelector(".fy-roster-more")) showMoreCustomers();
+      }, { passive: true });
     }
 
     function showMoreCustomers() {
-      const step = window.matchMedia("(max-width: 640px)").matches ? 20 : 50;
+      const step = window.matchMedia("(max-width: 640px)").matches ? 30 : 50;
       window.__custListLimit = (window.__custListLimit || step) + step;
       renderCustomersTab();
     }

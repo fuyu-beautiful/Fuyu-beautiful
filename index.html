@@ -1333,9 +1333,63 @@
       #adminHeaderActions { width:100% !important; flex-wrap:nowrap !important; justify-content:flex-end !important; gap:.35rem !important; }
       #adminHeaderActions .fy-sync-badge { margin-right:auto; }
     }
+  
+    /* ===== FUYU POLISH v7 ===== */
+    /* 結算：不可用的付款方式直接反灰、不可點 */
+    .st-pay-card:disabled,.st-pay-card--off { background:repeating-linear-gradient(-45deg,#faf7f5,#faf7f5 6px,#f3eeea 6px,#f3eeea 12px) !important; color:#b3a39b !important; border-color:#ebe2db !important; cursor:not-allowed; box-shadow:none !important; transform:none !important; filter:none !important; opacity:1 !important; }
+    .st-pay-card:disabled span:last-child { color:#b5776f !important; font-weight:800; }
+
+    /* 手機會員清單：搜尋＋篩選固定在上方，下方清單在視窗內滑動、滑到底自動載入 */
+    @media(max-width:640px){
+      .fy-members-hero { display:none !important; }
+      .fy-member-roster { display:flex !important; flex-direction:column; height:calc(100vh - 15rem); height:calc(100dvh - 15rem); min-height:21rem; padding:.7rem !important; }
+      .fy-roster-head p,.fy-roster-foot,.fy-member-filter-label { display:none !important; }
+      .fy-member-search,.fy-member-filter { flex:0 0 auto; }
+      .fy-customer-list { flex:1 1 auto; min-height:0 !important; max-height:none !important; overflow-y:auto !important; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; margin-top:.5rem; }
+    }
+
+    /* ---- 帳務：簡約版（總開關：把 <body> 的 fy-clean 拿掉即可還原）---- */
+    body.fy-clean #tab-finance [class*="text-[10px]"] { font-size:11px; }
+    body.fy-clean #tab-finance [class*="text-[9px]"] { font-size:10px; }
+    body.fy-clean #tab-finance div[class*="bg-gradient-to-"],
+    body.fy-clean #tab-management div[class*="bg-gradient-to-"] { background-image:none; background-color:#fcfaf8; }
+    body.fy-clean .finance-summary-card { background:#fff; border:1px solid var(--p-line); box-shadow:var(--p-sh1); }
+    body.fy-clean .finance-summary-card div[class*="lg:grid-cols-4"] { grid-template-columns:repeat(3,minmax(0,1fr)); gap:.6rem; }
+    body.fy-clean .finance-summary-card div[class*="lg:grid-cols-4"] > div { background:#fff !important; background-image:none !important; border:1px solid #efe5de !important; border-top:3px solid #d9c9c0 !important; border-radius:1rem; box-shadow:none; padding:.7rem .8rem; }
+    body.fy-clean .finance-summary-card div[class*="lg:grid-cols-4"] > div:nth-child(1) { border-top-color:#4f9d78 !important; }
+    body.fy-clean .finance-summary-card div[class*="lg:grid-cols-4"] > div:nth-child(2) { border-top-color:#7a74c9 !important; }
+    body.fy-clean .finance-summary-card div[class*="lg:grid-cols-4"] > div:nth-child(3) { border-top-color:#cf6a62 !important; }
+    body.fy-clean .finance-summary-card div[class*="lg:grid-cols-4"] > div:nth-child(4) { grid-column:1 / -1; order:-1; border-top-color:var(--p-brand) !important; background:linear-gradient(135deg,#fffdfb,#f8ecea) !important; padding:1rem 1.1rem; }
+    body.fy-clean .finance-summary-card div[class*="lg:grid-cols-4"] > div:nth-child(4) > div:nth-child(2) { font-size:2rem; line-height:1.15; letter-spacing:-.01em; }
+    body.fy-clean .finance-summary-card div[class*="lg:grid-cols-4"] > div:nth-child(-n+3) > div:nth-child(2) { font-size:1.1rem; }
+    @media(max-width:640px){ body.fy-clean .finance-summary-card div[class*="lg:grid-cols-4"] > div:nth-child(-n+3) > div:nth-child(3) { display:none; } }
+    body.fy-clean .finance-disclosure,body.fy-clean .finance-ledger-disclosure > summary { border-radius:1rem; border:1px solid #efe5de; background:#fff; box-shadow:none; }
+    body.fy-clean #tab-finance details > summary { min-height:3rem; }
+    body.fy-clean #tab-finance div:has(> [id^="finSubBtn-"]) { background:#f3ebe7; padding:4px; border-radius:999px; width:fit-content; max-width:100%; }
+    body.fy-clean #tab-finance [id^="finSubBtn-"] { height:2.1rem; }
+    body.fy-clean #tab-finance [id^="finSubPanel-"] > div:first-child { background:#fcfaf8 !important; border-color:#efe5de !important; box-shadow:none; }
+    body.fy-clean .finance-ledger-card { border-radius:1.25rem; box-shadow:var(--p-sh1); }
+
+    /* ---- 管理：簡約版 ---- */
+    body.fy-clean #tab-management .management-hero { background:#fff; border:1px solid var(--p-line); box-shadow:none; padding:.85rem 1.1rem; border-radius:1.25rem; }
+    body.fy-clean #tab-management .management-hero p,
+    body.fy-clean #tab-management .management-hero > div:last-child > div { display:none !important; }
+    body.fy-clean #tab-management .management-hero h2 { font-size:1.15rem; margin-top:.1rem; }
+    body.fy-clean .management-group-nav { background:#f3ebe7; padding:4px !important; border-radius:16px; gap:4px !important; }
+    body.fy-clean .management-group-nav button { min-height:42px; border:0; background:transparent; color:#7a625a; border-radius:12px; box-shadow:none; }
+    body.fy-clean .management-group-nav button:hover { background:rgba(255,255,255,.7); }
+    body.fy-clean .management-group-nav button.active { background:linear-gradient(135deg,var(--p-brand-2),var(--p-deep)); color:#fff; box-shadow:0 4px 12px rgba(117,78,80,.26); }
+    body.fy-clean #tab-management .management-nav-card { background:transparent; border:0; box-shadow:none; padding:0 .1rem; }
+    body.fy-clean #tab-management .glass-card.rounded-3xl { border-radius:1.25rem; padding:1.1rem 1.15rem; }
+    body.fy-clean #tab-management [class*="text-[10px]"] { font-size:11px; }
+    body.fy-clean #tab-management div[class*="pb-3"][class*="border-b"] { border-bottom-color:#f3eae4; }
+    @media(max-width:640px){
+      body.fy-clean #tab-management .glass-card.rounded-3xl { padding:.9rem; }
+      body.fy-clean #tab-management .management-hero { padding:.75rem .9rem; }
+    }
   </style>
 </head>
-<body class="min-h-screen pb-14">
+<body class="min-h-screen pb-14 fy-clean">
 
   <!-- 頂部導覽列 -->
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#eadfd4]">
@@ -3393,7 +3447,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=c030b1da" charset="utf-8"></script>
+  <script src="./app.js?v=9cd3e82d" charset="utf-8"></script>
   <button id="backToTopFab" class="hidden" type="button" aria-label="回到目前頁面或清單最上方" title="回到目前捲動區域最上方">
     <span class="fy-top-icon" aria-hidden="true">↑</span><span>回到上方</span>
   </button>
