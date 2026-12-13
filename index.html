@@ -492,7 +492,6 @@
       #issueCouponModal input, #issueCouponModal select { box-sizing:border-box; width:100%; min-width:0; max-width:100%; min-height:2.7rem; }
       .modal-backdrop:not(#customerDetailModal):not(#bookingModal):not(#issueCouponModal):not(#settleModal):not(#settlementReversalModal) { box-sizing:border-box; max-width:100vw; padding:max(.5rem,env(safe-area-inset-top)) max(.5rem,env(safe-area-inset-right)) max(.5rem,env(safe-area-inset-bottom)) max(.5rem,env(safe-area-inset-left)) !important; overscroll-behavior:contain; }
       .modal-backdrop:not(#customerDetailModal):not(#bookingModal):not(#issueCouponModal):not(#settleModal):not(#settlementReversalModal) > div { box-sizing:border-box; min-width:0; max-width:100%; max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
-      .modal-backdrop:not(#customerDetailModal) input, .modal-backdrop:not(#customerDetailModal) select, .modal-backdrop:not(#customerDetailModal) textarea { box-sizing:border-box; min-width:0; max-width:100%; }
       #bookingModal { padding:max(.5rem,env(safe-area-inset-top)) max(.5rem,env(safe-area-inset-right)) max(.5rem,env(safe-area-inset-bottom)) max(.5rem,env(safe-area-inset-left)); }
       #bookingModal > .booking-modal-shell { max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem); }
       #settleModal, #settlementReversalModal, #reminderModal { padding:max(.5rem,env(safe-area-inset-top)) max(.5rem,env(safe-area-inset-right)) max(.5rem,env(safe-area-inset-bottom)) max(.5rem,env(safe-area-inset-left)); }
@@ -1053,9 +1052,9 @@
     .fy-members-hero__stat-label { color:#a38d83; font-size:.58rem; font-weight:800; letter-spacing:.05em; }
     #customersSummaryStats { margin-top:.12rem; color:#604c46; font-size:.68rem; font-weight:850; white-space:nowrap; }
 
-    .fy-member-workspace { display:grid; grid-template-columns:minmax(17rem, .78fr) minmax(0, 1.55fr); align-items:stretch; gap:1rem; min-height:40rem; }
+    .fy-member-workspace { display:grid; grid-template-columns:minmax(17rem, .78fr) minmax(0, 1.55fr); align-items:stretch; gap:1rem; height:min(58vh, 48rem); min-height:25rem; }
     .fy-member-roster,.fy-member-detail { min-width:0; border:1px solid rgba(234,223,215,.95); border-radius:1.35rem; background:rgba(255,253,251,.96); box-shadow:0 10px 28px rgba(82,56,49,.055); }
-    .fy-member-roster { display:flex; flex-direction:column; min-height:0; padding:1rem; }
+    .fy-member-roster { display:flex; flex-direction:column; min-height:0; overflow:hidden; padding:1rem; }
     .fy-roster-head { display:flex; align-items:center; justify-content:space-between; gap:.75rem; margin:.05rem .05rem .85rem; }
     .fy-roster-head h3 { margin:0; color:#4c3b37; font-size:.95rem; font-weight:900; }
     .fy-roster-head p { margin:.18rem 0 0; color:#a08b81; font-size:.64rem; }
@@ -1088,17 +1087,18 @@
     .fy-roster-empty small { font-size:.62rem; }
     .fy-roster-foot { display:flex; align-items:center; gap:.48rem; margin-top:.3rem; padding:.62rem .1rem 0; border-top:1px solid #f0e6e0; color:#a18e85; font-size:.57rem; }
     .fy-roster-foot__dot { width:.32rem; height:.32rem; box-shadow:none; background:#81a58c; }
-    .fy-member-detail { min-height:40rem; overflow:hidden; padding:1rem; background:linear-gradient(180deg,#fffdfb,#fff 45%); }
+    .fy-member-detail { min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:1rem; background:linear-gradient(180deg,#fffdfb,#fff 45%); }
     #customerDetailPaneContent { width:100%; }
     #customerDetailPaneContent #customerDetailHeader { position:relative; padding:1.1rem 1.1rem 1rem; border:1px solid #eee0d9; border-radius:1.15rem; background:linear-gradient(120deg,#fffaf7,#f8efeb); }
     #customerDetailPaneContent #customerDetailBody { max-height:none; overflow:visible; padding:.35rem .1rem .4rem; }
+    .fy-customer-list { flex:1 1 auto; min-height:0; max-height:none; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
     #customerDetailPaneContent #cdRecordsSection { padding-top:.8rem; }
-    .fy-member-empty { display:flex; min-height:37rem; flex-direction:column; align-items:center; justify-content:center; padding:2rem; color:#9b857b; text-align:center; }
+    .fy-member-empty { display:flex; min-height:100%; flex-direction:column; align-items:center; justify-content:center; padding:2rem; color:#9b857b; text-align:center; }
     .fy-member-empty__icon { display:grid; place-items:center; width:4rem; height:4rem; margin-bottom:1rem; border:1px solid #edddd6; border-radius:1.35rem; color:#9c6f70; background:linear-gradient(145deg,#fff,#f5e8e4); font-size:1.8rem; box-shadow:0 10px 24px rgba(132,89,91,.08); }
     .fy-member-empty h3 { margin:0; color:#5a4640; font-size:1rem; font-weight:900; }
     .fy-member-empty p { max-width:24rem; margin:.5rem 0 .9rem; font-size:.7rem; line-height:1.8; }
     .fy-member-empty > span { padding:.35rem .65rem; border-radius:999px; color:#947b70; background:#f7f2ed; font-size:.58rem; }
-    @media(max-width:900px) { .fy-member-workspace { grid-template-columns:minmax(15rem,.85fr) minmax(0,1.2fr); gap:.7rem; } .fy-customer-row { grid-template-columns:2.35rem minmax(0,1fr) .65rem; } .fy-customer-row__state { display:none; } }
+    @media(min-width:641px) and (max-width:900px) { .fy-member-workspace { grid-template-columns:minmax(14rem,.85fr) minmax(0,1.2fr); height:min(62vh, 44rem); min-height:24rem; gap:.7rem; } .fy-customer-row { grid-template-columns:2.35rem minmax(0,1fr) .65rem; } .fy-customer-row__state { display:none; } }
     @media(max-width:640px) {
       .fy-members-hero { align-items:flex-start; padding:1rem; border-radius:1.25rem; }
       .fy-members-hero h2 { font-size:1.13rem; }
@@ -1106,15 +1106,42 @@
       .fy-members-hero__stats { gap:.45rem; padding:.5rem .55rem; }
       .fy-members-hero__icon { width:2.05rem; height:2.05rem; font-size:1rem; }
       #customersSummaryStats { max-width:9.5rem; white-space:normal; line-height:1.4; }
-      .fy-member-workspace { grid-template-columns:minmax(0,1fr); min-height:0; gap:.7rem; }
+      .fy-member-workspace { display:block; height:auto; min-height:0; gap:.7rem; }
       .fy-member-roster { padding:.82rem; }
       .fy-customer-list { max-height:17rem; min-height:8rem; }
       .fy-customer-row { min-height:4.15rem; grid-template-columns:2.35rem minmax(0,1fr) auto .55rem; padding:.55rem; }
       .fy-customer-row__state { display:inline-flex; font-size:.49rem; }
-      .fy-member-detail { min-height:16rem; padding:.7rem; border-radius:1.15rem; }
+      .fy-member-detail { display:none; }
+      .fy-member-detail.has-selection { display:block; position:fixed; z-index:80; inset:calc(7.2rem + env(safe-area-inset-top)) .65rem calc(.65rem + env(safe-area-inset-bottom)); max-height:none; min-height:0; overflow-y:auto; padding:.65rem; border-radius:1.1rem; box-shadow:0 24px 70px rgba(48,32,28,.28); }
+      .fy-member-detail.has-selection #customerDetailHeader { position:sticky; top:0; z-index:2; }
+      .fy-member-detail.has-selection #customerDetailPaneContent #customerDetailBody { max-height:calc(100dvh - 16rem); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
       .fy-member-empty { min-height:15rem; padding:1.25rem; }
       #customerDetailPaneContent #customerDetailHeader { padding:.9rem; }
       #customerDetailPaneContent #customerDetailBody { padding:.45rem .05rem .3rem; }
+    }
+    /* 後台頁首：同步狀態與操作按鈕分層呈現 */
+    #adminHeaderActions { justify-content:flex-end; gap:.45rem; }
+    .fy-sync-badge { min-height:2.35rem; padding:.48rem .75rem; border-radius:999px; background:linear-gradient(135deg,#f5fbf6,#edf6ef); border-color:#d6e8d9; color:#4e6e57; letter-spacing:.01em; }
+    .fy-sync-badge > span:first-child { width:.45rem; height:.45rem; box-shadow:0 0 0 3px rgba(87,145,103,.12); }
+    .fy-header-action { min-height:2.35rem; padding:.55rem .85rem; border-radius:.8rem; transition:transform .16s ease,box-shadow .16s ease,background .16s ease; }
+    .fy-header-action:hover { transform:translateY(-1px); box-shadow:0 5px 13px rgba(83,61,50,.1); }
+    .fy-header-action--sync { color:#fff; background:linear-gradient(135deg,#668d70,#4d7659); border-color:#5e8668; box-shadow:0 4px 10px rgba(77,118,89,.16); }
+    .fy-header-action--sync:hover { background:linear-gradient(135deg,#5c8266,#436d50); }
+    .fy-header-action--refresh { color:#654f43; background:#fff; border-color:#e8dcd2; }
+    .fy-header-action--logout { color:#a95e58; background:#fff8f7; border:1px solid #f0dedb; }
+    .fy-main-nav-wrap { border-top-color:#f0e5da; background:rgba(255,253,251,.97); backdrop-filter:blur(14px); }
+    #adminMainNav { gap:.35rem; padding:.28rem 0; }
+    #adminMainNav .fy-admin-nav-btn { position:relative; min-height:2.55rem; padding:.65rem 1rem; border:1px solid transparent; border-radius:.85rem; color:#806c62; font-size:.75rem; transition:all .16s ease; }
+    #adminMainNav .fy-admin-nav-btn:hover { color:#684b47; background:#f8f1ec; }
+    #adminMainNav .fy-admin-nav-btn.tab-active { color:#fff; background:linear-gradient(135deg,#936a6c,#745052); border-color:#875e61; box-shadow:0 5px 13px rgba(116,80,82,.18); }
+    #adminMainNav .fy-admin-nav-btn.tab-active:hover { color:#fff; background:linear-gradient(135deg,#8a6265,#6e4a4d); }
+    @media(max-width:640px) {
+      #adminHeaderActions { width:100%; justify-content:space-between; gap:.38rem; }
+      .fy-sync-badge { flex:1 1 100%; justify-content:center; min-height:2rem; order:-1; }
+      .fy-header-action { flex:1 1 auto; min-height:2.55rem; padding:.55rem .45rem; font-size:.68rem; }
+      #adminMainNavWrap > div { padding-top:.42rem; padding-bottom:.42rem; }
+      #adminMainNav { gap:.35rem; }
+      #adminMainNav .fy-admin-nav-btn { min-height:2.65rem; padding:.62rem .83rem; font-size:.7rem; }
     }
     @media(prefers-reduced-motion:reduce) { .fy-customer-row,.fy-admin-nav-btn,.mobile-admin-nav button { transition:none; } }
 
@@ -1133,24 +1160,24 @@
         </div>
       </div>
 
-      <div id="adminHeaderActions" class="hidden flex flex-wrap items-center gap-1.5">
-        <span id="lastSyncBadge" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-[#f8f3ee] text-[#6a4f3f] border border-[#e7d9cb]" title="上次成功更新畫面的時間">
+      <div id="adminHeaderActions" class="fy-header-actions hidden flex flex-wrap items-center gap-1.5">
+        <span id="lastSyncBadge" class="fy-sync-badge inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-[#f8f3ee] text-[#6a4f3f] border border-[#e7d9cb]" title="上次成功更新畫面的時間">
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
           <span id="lastSyncTimeText">未更新</span>
         </span>
-        <button type="button" onclick="refreshAdminData(false)" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 whitespace-nowrap" title="快速檢查是否有新資料；有變動才下載">
+        <button type="button" onclick="refreshAdminData(false)" class="fy-header-action fy-header-action--sync px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 whitespace-nowrap" title="快速檢查是否有新資料；有變動才下載">
           ⚡ 同步
         </button>
-        <button type="button" onclick="refreshAdminData(true)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white text-[#5c4638] border border-[#decbb9] hover:bg-[#f5eee7] whitespace-nowrap" title="略過快取，重新讀取完整資料（畫面不對時用）">
+        <button type="button" onclick="refreshAdminData(true)" class="fy-header-action fy-header-action--refresh px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white text-[#5c4638] border border-[#decbb9] hover:bg-[#f5eee7] whitespace-nowrap" title="略過快取，重新讀取完整資料（畫面不對時用）">
           🔄 重整
         </button>
-        <button type="button" onclick="logoutAdmin()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#fdf2f2] text-[#b42318] hover:bg-[#fae3e3] whitespace-nowrap">
+        <button type="button" onclick="logoutAdmin()" class="fy-header-action fy-header-action--logout px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#fdf2f2] text-[#b42318] hover:bg-[#fae3e3] whitespace-nowrap">
           登出
         </button>
       </div>
     </div>
     <!-- 後台分頁列：放在 sticky header 內，捲動時一定跟著釘在上方 -->
-    <div id="adminMainNavWrap" class="hidden border-t border-[#f0e5da] bg-[#fffdfb]/98">
+    <div id="adminMainNavWrap" class="fy-main-nav-wrap hidden border-t border-[#f0e5da] bg-[#fffdfb]/98">
       <div class="max-w-6xl mx-auto px-3 sm:px-4 py-1.5">
         <nav id="adminMainNav" class="fy-admin-nav-btn flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="後台分頁">
           <button id="nav-home" type="button" onclick="switchAdminTab('home')" class="fy-admin-nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold tab-active whitespace-nowrap shrink-0">
@@ -6100,9 +6127,6 @@
       }
     }
 
-    async function syncCustomerVisitRecordAfterCompletion() {
-      return;
-    }
 
     /* ==================== 完成結算彈窗（儲值不足補現金 + 三堂套票連動） ==================== */
     function openSettleModal(bookingId) {
@@ -8036,10 +8060,8 @@
         .filter(p => safeNumber(p.remainingSessions, 0) > 0)
         .map(p => String(p.customerId)));
 
-      const boundCount = customers.filter(c => c.lineUserId || sanitizeLineDisplayName(c.lineDisplayName)).length;
-      const totalBal = customers.reduce((sum, c) => sum + safeNumber(c.balance, 0), 0);
       const stats = document.getElementById("customersSummaryStats");
-      if (stats) stats.textContent = `共 ${customers.length} 位會員 · 已串連 LINE ${boundCount} 位 · 總儲值餘額 $${totalBal.toLocaleString()}`;
+      if (stats) stats.textContent = `共 ${customers.length} 位會員`;
 
       const filtered = customers.filter(c => {
         const lineClean = sanitizeLineDisplayName(c.lineDisplayName);
@@ -8071,6 +8093,8 @@
         const empty = document.getElementById("customerDetailEmptyState");
         if (pane) { pane.innerHTML = ""; pane.classList.add("hidden"); delete pane.dataset.customerId; }
         if (empty) empty.classList.remove("hidden");
+        const detail = document.querySelector(".fy-member-detail");
+        if (detail) detail.classList.remove("has-selection");
       }
 
       if (!filtered.length) {
@@ -8103,12 +8127,16 @@
       const id = String(customerId || "");
       if (!id || !(state.customers || []).some(c => String(c.id) === id)) return;
       state.selectedCustomerId = id;
+      const detail = document.querySelector(".fy-member-detail");
+      if (detail) detail.classList.add("has-selection");
       renderCustomersTab();
       openCustomerDetailModal(id, false, true);
     }
 
     function clearCustomerDetailSelection() {
       state.selectedCustomerId = "";
+      const detail = document.querySelector(".fy-member-detail");
+      if (detail) detail.classList.remove("has-selection");
       const pane = document.getElementById("customerDetailPaneContent");
       const empty = document.getElementById("customerDetailEmptyState");
       if (pane) { pane.innerHTML = ""; pane.classList.add("hidden"); delete pane.dataset.customerId; }
