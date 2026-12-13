@@ -3123,7 +3123,7 @@
     }
 
     const ADMIN_LOCAL_CACHE_KEY = "fuyu_admin_snapshot_cache_v4";
-    const LOGIN_READ_API_ACTIONS_ = new Set(["verifyAdminAndLoadAll", "getAdminDeltaSync", "loadPendingBookingRequestsAdmin", "loadAdminBookingsRangeAdmin"]);
+    const LOGIN_READ_API_ACTIONS_ = new Set(["verifyAdminAndLoadAll", "getAdminDeltaSync", "loadPendingBookingRequestsAdmin", "loadAdminBookingsRangeAdmin", "getCustomerPortalHistory", "getCustomerPortalSignature"]);
     let loginReadDiagnostics_ = null;
     const adminFirestoreLoaded_ = { customers: false, catalog: false, blockedSlots: false };
     const adminFirestoreLoadedAt_ = { customers: 0, catalog: 0, blockedSlots: 0 };
@@ -3298,6 +3298,10 @@
       portalLineDisplayName: "",
       portalLineIdToken: "",
       portalData: null,
+      portalHistoryLoaded: false,
+      portalHistoryPromise: null,
+      portalSignatureLoaded: false,
+      portalSignaturePromise: null,
       portalOnboardingRequired: false,
       portalOnboardingNoticeReadToEnd: false,
       portalOnboardingNoticeAccepted: false,
@@ -3429,7 +3433,7 @@
 
     // 依操作類型動態設定逾時時間（讀取/增量檢查 25s，寫入與全量快照 55s）
     function getTimeoutForAction(action) {
-      const fastActions = ["getAdminDeltaSync", "getSignatureDataAdmin", "getCustomerPortalData"];
+      const fastActions = ["getAdminDeltaSync", "getSignatureDataAdmin", "getCustomerPortalData", "getCustomerPortalHistory", "getCustomerPortalSignature"];
       return fastActions.indexOf(action) !== -1 ? 25000 : 55000;
     }
 
@@ -3443,7 +3447,7 @@
       const apiReadStartedAt = measureApiRead ? loginPerfNow_() : 0;
       // 客戶端請求附帶 LIFF ID Token，供 GAS 後端驗證；保留既有欄位以維持舊版 API 相容。
       const customerAuthActions = [
-        "getCustomerPortalData", "rebindCustomerLineSelf",
+        "getCustomerPortalData", "getCustomerPortalHistory", "getCustomerPortalSignature", "rebindCustomerLineSelf",
         "submitCustomerConsultation", "submitCustomerBookingRequest",
         "requestCustomerBookingChange"
       ];
@@ -11259,15 +11263,28 @@
             return;
           }
 
-          const profile = await window.liff.getProfile();
           const idToken = window.liff.getIDToken();
           if (!idToken) {
             throw new Error("無法取得 LINE 身分識別憑證，請重新登入後再試。");
           }
 
           state.portalLineIdToken = idToken;
-          state.portalLineUserId = profile.userId || "";
-          state.portalLineDisplayName = sanitizeLineDisplayName(profile.displayName || "");
+          // 優先取 LIFF 已解碼的 ID Token claims，避免額外等待 getProfile() 網路請求。
+          // 後端仍會向 LINE 驗證完整 ID Token；前端 claims 僅用於顯示／相容欄位。
+          let claims = null;
+          try {
+            claims = typeof window.liff.getDecodedIDToken === "function"
+              ? window.liff.getDecodedIDToken()
+              : null;
+          } catch (_) { claims = null; }
+          if (claims && claims.sub) {
+            state.portalLineUserId = String(claims.sub || "");
+            state.portalLineDisplayName = sanitizeLineDisplayName(claims.name || "");
+          } else {
+            const profile = await window.liff.getProfile();
+            state.portalLineUserId = profile.userId || "";
+            state.portalLineDisplayName = sanitizeLineDisplayName(profile.displayName || "");
+          }
           document.getElementById("modeSubtitle").textContent = "貴賓專屬服務頁面";
           await loadCustomerPortalData();
         } catch (err) {
@@ -11295,6 +11312,10 @@
         });
         state.portalForceRebind = false;
         state.portalData = data;
+        state.portalHistoryLoaded = false;
+        state.portalHistoryPromise = null;
+        state.portalSignatureLoaded = false;
+        state.portalSignaturePromise = null;
         state.portalOnboardingRequired = !!data.onboardingRequired;
         if (state.portalOnboardingRequired && !state.portalOnboardingFormInitialized) {
           state.portalOnboardingNoticeReadToEnd = false;
@@ -11737,9 +11758,12 @@
         renderConsultationQuestionnaire();
       }
 
-      renderCustomerServiceSelector(catalog);
-      renderCustomerRecommendedSlots();
-      validateCustomerSlotAvailability();
+      const onlineBookingEnabled = !!(data.siteSettings && data.siteSettings.onlineBookingEnabled);
+      if (onlineBookingEnabled) {
+        renderCustomerServiceSelector(catalog);
+        renderCustomerRecommendedSlots();
+        validateCustomerSlotAvailability();
+      }
       switchCustomerTab(state.custCurrentTab || "notice");
     }
 
@@ -11806,6 +11830,7 @@
       setTab("cTabConsultBtn", selectedTab === "consult");
       setTab("cTabHistoryBtn", selectedTab === "history");
       if (selectedTab === "history") renderCustomerHistoryList();
+      if (selectedTab === "consult") ensureCustomerPortalSignatureLoaded();
       if (selectedTab === "notice") renderCustomerNoticeContent();
     }
 
@@ -11843,9 +11868,61 @@
       if (btn) btn.remove();
     }
 
+    function ensureCustomerPortalHistoryLoaded() {
+      if (state.portalHistoryLoaded) return Promise.resolve();
+      if (state.portalHistoryPromise) return state.portalHistoryPromise;
+      const box = document.getElementById("customerHistoryList");
+      if (box) box.innerHTML = '<div class="portal-ledger-empty">正在載入消費紀錄…</div>';
+      state.portalHistoryPromise = apiPost({ action: "getCustomerPortalHistory" })
+        .then((res) => {
+          if (!state.portalData) state.portalData = {};
+          state.portalData.transactions = Array.isArray(res.transactions) ? res.transactions : [];
+          state.portalHistoryLoaded = true;
+          renderCustomerHistoryList();
+        })
+        .catch((err) => {
+          if (box) box.innerHTML = `<div class="portal-ledger-empty">${esc(err && err.message || "消費紀錄載入失敗")}<br><button type="button" onclick="state.portalHistoryPromise=null; renderCustomerHistoryList();" class="underline mt-2">點此重試</button></div>`;
+        })
+        .finally(() => { state.portalHistoryPromise = null; });
+      return state.portalHistoryPromise;
+    }
+
+    function ensureCustomerPortalSignatureLoaded() {
+      const cons = state.portalData && state.portalData.consultation;
+      if (!cons || state.portalSignatureLoaded) return Promise.resolve();
+      if (state.portalSignaturePromise) return state.portalSignaturePromise;
+      state.portalSignaturePromise = apiPost({ action: "getCustomerPortalSignature" })
+        .then((res) => {
+          cons.signatureDataUrl = String(res.signatureDataUrl || "");
+          state.portalSignatureLoaded = true;
+          const preview = document.getElementById("existingSignaturePreview");
+          const img = document.getElementById("existingSignatureImg");
+          if (preview && img && cons.signatureDataUrl) {
+            img.src = cons.signatureDataUrl;
+            preview.classList.remove("hidden");
+          } else if (preview) {
+            preview.classList.add("hidden");
+          }
+          if (state.custCurrentTab === "consult" && !state.isEditingConsultation) {
+            const locked = document.getElementById("customerConsultLockedCard");
+            if (locked && !locked.classList.contains("hidden")) renderLockedConsultationCard(cons);
+          }
+        })
+        .catch((err) => {
+          console.warn("會員簽名延遲載入失敗：", err);
+          showToast(err && err.message || "簽名載入失敗，請稍後重試", true);
+        })
+        .finally(() => { state.portalSignaturePromise = null; });
+      return state.portalSignaturePromise;
+    }
+
     function renderCustomerHistoryList() {
       const box = document.getElementById("customerHistoryList");
       if (!box) return;
+      if (!state.portalHistoryLoaded) {
+        ensureCustomerPortalHistoryLoaded();
+        return;
+      }
       const list = (state.portalData && state.portalData.transactions) || [];
       const bookings = ((state.portalData && state.portalData.bookings) || []).filter(b => String(b.status||"").trim() === "已完成");
       // 合併：完成預約消費 + 儲值/套票異動
