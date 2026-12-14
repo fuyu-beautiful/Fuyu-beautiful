@@ -914,7 +914,9 @@
       if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) throw new Error("Firebase 尚未登入");
       const ref = fuyuFirebaseDb.collection("bookings");
       let snap = await measureLoginRead_(`bookings.date-range ${from}..${to}`, () => ref.where("date", ">=", from).where("date", "<=", to).get());
-      let rows = []; snap.forEach(doc => rows.push(bookingFromFirestore_(doc)));
+      let rows = [];
+      // 已刪除的預約在 Firestore 以 projectionDeleted 標記（tombstone）保留版本，讀取時必須排除，否則重新整理後會「復活」。
+      snap.forEach(doc => { const row = bookingFromFirestore_(doc); if (row.projectionDeleted !== true) rows.push(row); });
       // 歷史資料由受控的 Apps Script 分批回填工具匯入；登入／瀏覽日期時不自動播種或寫入整批文件。
       return rows;
     }
