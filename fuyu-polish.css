@@ -1,0 +1,395 @@
+/* =====================================================================
+   馥語美學｜視覺優化層 fuyu-polish.css  (2026-12)
+   純視覺：只調整外觀，不改任何 JS 邏輯、id、onclick 或資料流程。
+   載入順序：放在 index.html 最後，覆蓋前面的樣式。
+   目標裝置：iPhone 16 Pro Max (440×956，動態島) 為主，iPad 直／橫式為輔。
+   要整個還原：刪掉 index.html 裡 <link href="./fuyu-polish.css"> 那一行即可。
+   ===================================================================== */
+
+:root {
+  /* 品牌色票（延伸原有 --p-* / --fuyu-*，只新增不覆蓋） */
+  --fx-rose:        #b07a7a;
+  --fx-rose-deep:   #7e5254;
+  --fx-rose-soft:   #f7ecea;
+  --fx-gold:        #b88a5c;
+  --fx-gold-soft:   #f8efe3;
+  --fx-ok:          #3f8f6b;
+  --fx-ok-soft:     #e8f5ee;
+  --fx-warn:        #c07a1c;
+  --fx-warn-soft:   #fdf1de;
+  --fx-danger:      #c4453c;
+  --fx-danger-soft: #fdeceb;
+  --fx-ink:         #33241d;
+  --fx-ink-2:       #6b564d;
+  --fx-ink-3:       #9a8479;
+  --fx-line:        #eee3db;
+  --fx-surface:     #fffdfb;
+  --fx-radius-lg:   1.35rem;
+  --fx-radius-md:   1rem;
+  --fx-radius-sm:   .75rem;
+  --fx-sh-sm:       0 1px 2px rgba(82,56,49,.05), 0 4px 14px rgba(82,56,49,.05);
+  --fx-sh-md:       0 2px 6px rgba(82,56,49,.06), 0 12px 30px rgba(82,56,49,.09);
+  --fx-sh-lg:       0 8px 20px rgba(60,40,34,.12), 0 30px 70px rgba(60,40,34,.2);
+  --fx-ease:        cubic-bezier(.22,.8,.24,1);
+  --fx-safe-t:      env(safe-area-inset-top, 0px);
+  --fx-safe-b:      env(safe-area-inset-bottom, 0px);
+}
+
+/* ---------- 1. iOS 基礎體驗 ---------- */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: rgba(176,122,122,.14);
+  scroll-behavior: smooth;
+  accent-color: var(--fx-rose-deep);
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Noto Sans TC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overscroll-behavior-y: none;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+::selection { background: rgba(176,122,122,.24); color: var(--fx-ink); }
+
+/* 數字對齊：金額、時間、計數不跳動 */
+.tabular, [id*="Amount"], [id*="amount"], [id*="Balance"], [id*="balance"],
+.fy-amt, .fy-record__amt, .dashboard-kpi, #lastSyncTimeText, #boardQuickSummary {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 觸控：消除 300ms 延遲、禁止長按選字誤觸按鈕 */
+button, a, [role="button"], summary, label, select, input[type="checkbox"], input[type="radio"] {
+  touch-action: manipulation;
+}
+button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* 鍵盤焦點：清楚但不突兀 */
+:focus-visible {
+  outline: 2px solid var(--fx-rose);
+  outline-offset: 2px;
+  border-radius: .6rem;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
+
+/* iPhone：輸入框字級 ≥16px，避免 Safari 點擊時自動放大畫面 */
+@media (max-width: 1024px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select, textarea {
+    font-size: 16px !important;
+    line-height: 1.35;
+  }
+}
+
+/* ---------- 2. 頂部列：更輕、更有質感 ---------- */
+header.sticky {
+  padding-top: var(--fx-safe-t);
+  background: rgba(255,253,251,.82) !important;
+  -webkit-backdrop-filter: saturate(1.6) blur(18px);
+  backdrop-filter: saturate(1.6) blur(18px);
+  border-bottom: 1px solid rgba(234,223,215,.7) !important;
+  box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 6px 22px rgba(82,56,49,.05);
+}
+header.sticky h1 {
+  letter-spacing: .02em;
+  font-weight: 800;
+  color: var(--fx-ink);
+}
+header.sticky img[alt="馥語美學"] {
+  border-radius: 1rem;
+  box-shadow: 0 2px 10px rgba(184,138,92,.22);
+}
+#modeSubtitle { letter-spacing: .06em; font-weight: 600; }
+
+/* 頂部動作按鈕：統一尺寸與觸控面積 */
+.fy-header-action {
+  min-height: 2.5rem;
+  border-radius: .9rem;
+  letter-spacing: .01em;
+  box-shadow: 0 1px 2px rgba(82,56,49,.06);
+}
+.fy-header-action:active { transform: scale(.96); }
+.fy-sync-badge { min-height: 2.5rem; border-radius: .9rem; padding-left: .7rem; padding-right: .7rem; }
+
+/* ---------- 3. 提示訊息（Toast）：避開動態島、字級縮小 ---------- */
+#toastBox {
+  top: calc(var(--fx-safe-t) + .6rem) !important;
+  width: min(92vw, 30rem);
+  left: 50% !important;
+}
+#toastInner {
+  font-size: .86rem !important;
+  line-height: 1.45;
+  font-weight: 700;
+  padding: .7rem 1.15rem !important;
+  text-align: center;
+  border-radius: 1.1rem !important;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 4. 按鈕系統：按壓回饋、統一圓角、足夠觸控面積 ---------- */
+button:not(:disabled), [role="button"], summary { cursor: pointer; }
+button { transition: transform .14s var(--fx-ease), box-shadow .2s ease, background-color .2s ease, filter .2s ease, color .2s ease; }
+button:not(:disabled):active { transform: scale(.965); }
+
+.btn-primary, .fy-btn--primary {
+  background: linear-gradient(135deg, #b88383 0%, #8a5a5c 55%, #774d4f 100%) !important;
+  box-shadow: 0 6px 16px rgba(126,82,84,.26), inset 0 1px 0 rgba(255,255,255,.22) !important;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-shadow: 0 1px 0 rgba(60,30,30,.12);
+}
+.btn-primary:hover:not(:disabled), .fy-btn--primary:hover:not(:disabled) {
+  filter: brightness(1.05) saturate(1.05);
+  box-shadow: 0 10px 22px rgba(126,82,84,.3), inset 0 1px 0 rgba(255,255,255,.26) !important;
+}
+.btn-primary:active:not(:disabled) { filter: brightness(.96); }
+button:disabled, .btn-primary:disabled { opacity: .5; filter: grayscale(.25); }
+
+/* 觸控裝置：按鈕至少 44pt（Apple 建議） */
+@media (pointer: coarse) {
+  button, [role="button"], summary, select,
+  input[type="date"], input[type="time"], input[type="month"] { min-height: 44px; }
+  /* 例外：小型行內按鈕、已有固定尺寸的圖示鈕不撐大 */
+  button.fy-btn--xs, .detail-tab, .slot-chip, .cal-day, #calendarGrid button,
+  .dashboard-bar-group, .customer-package-toggle { min-height: 0; }
+  input[type="checkbox"], input[type="radio"] { width: 1.3rem; height: 1.3rem; }
+}
+
+/* ---------- 5. 表單：更柔和的欄位 ---------- */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea {
+  border-radius: .95rem !important;
+  border-color: #e6d9cf;
+  background-color: #fffefd;
+  box-shadow: inset 0 1px 2px rgba(82,56,49,.03);
+}
+input::placeholder, textarea::placeholder { color: #b6a39a; font-weight: 500; }
+input:not([type="checkbox"]):not([type="radio"]):focus, select:focus, textarea:focus {
+  border-color: var(--fx-rose) !important;
+  box-shadow: 0 0 0 4px rgba(176,122,122,.14), inset 0 1px 2px rgba(82,56,49,.02) !important;
+  background-color: #fff;
+}
+label { letter-spacing: .01em; }
+select { -webkit-appearance: none; appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239a7a72' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right .9rem center; padding-right: 2.4rem !important; }
+input[type="date"], input[type="time"], input[type="month"] { -webkit-appearance: none; appearance: none; min-height: 2.9rem; }
+
+/* ---------- 6. 卡片：層次與呼吸感 ---------- */
+.glass-card {
+  border-radius: var(--fx-radius-lg);
+  border: 1px solid var(--fx-line);
+  background: linear-gradient(180deg, #fffefd 0%, #fffcfa 100%);
+  box-shadow: var(--fx-sh-sm);
+}
+@media (hover: hover) and (pointer: fine) {
+  .glass-card:hover { box-shadow: var(--fx-sh-md); }
+}
+.empty-state, .portal-booking-empty, .fy-member-empty {
+  border-radius: var(--fx-radius-md);
+  background: linear-gradient(180deg, #fdfaf8, #faf5f1);
+  color: var(--fx-ink-3);
+  line-height: 1.7;
+}
+
+/* ---------- 7. 底部主導覽（手機）：浮動膠囊，貼合 Home 指示條 ---------- */
+@media (max-width: 767px) {
+  header.sticky:has(#adminHeaderActions:not(.hidden)) #adminMainNavWrap,
+  #adminMainNavWrap {
+    padding-bottom: max(.35rem, var(--fx-safe-b)) !important;
+  }
+  #adminMainNav button {
+    border-radius: 1rem;
+    min-height: 3.35rem;
+  }
+  #adminMainNav button[class*="bg-"], #adminMainNav button.active,
+  #adminMainNav button[aria-current="page"] {
+    box-shadow: 0 4px 12px rgba(126,82,84,.14);
+  }
+  /* 讓頁面底部不被導覽列遮住 */
+  body { padding-bottom: max(6.5rem, calc(5.8rem + var(--fx-safe-b))) !important; }
+}
+
+/* ---------- 8. 彈窗：iPhone 底部抽屜 / iPad 置中卡片 ---------- */
+.modal-backdrop {
+  background: rgba(38,26,22,.46) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(1.1);
+  backdrop-filter: blur(8px) saturate(1.1);
+  overscroll-behavior: contain;
+}
+.modal-backdrop > div {
+  border: 1px solid rgba(255,255,255,.7);
+  box-shadow: var(--fx-sh-lg) !important;
+  overscroll-behavior: contain;
+}
+@media (max-width: 767px) {
+  .modal-backdrop > div {
+    max-height: calc(100dvh - var(--fx-safe-t) - .75rem) !important;
+    padding-bottom: max(.25rem, var(--fx-safe-b)) !important;
+    position: relative;
+  }
+  /* 抽屜握把 */
+  .modal-backdrop > div::before {
+    content: "";
+    position: sticky; top: 0; display: block;
+    width: 2.6rem; height: .3rem; margin: .45rem auto .1rem;
+    border-radius: 999px; background: rgba(150,120,110,.28);
+    z-index: 6; pointer-events: none;
+  }
+  #customerDetailContent::before, #bookingModal > .booking-modal-shell::before { margin-bottom: 0; }
+}
+/* iPad 以上：置中對話框，不再貼底 */
+@media (min-width: 768px) {
+  .modal-backdrop { align-items: center !important; justify-content: center !important; padding: 1.5rem !important; }
+  .modal-backdrop > div {
+    width: min(100%, 40rem) !important;
+    max-width: 40rem !important;
+    border-radius: 1.6rem !important;
+    max-height: min(90dvh, 56rem) !important;
+    padding-bottom: 0 !important;
+    animation: fxPop .28s var(--fx-ease);
+  }
+  #bookingModal > div, #customerDetailModal > div, #settleModal > div, #catalogModal > div {
+    width: min(100%, 46rem) !important; max-width: 46rem !important;
+  }
+}
+@keyframes fxPop { from { opacity: 0; transform: translateY(14px) scale(.975); } to { opacity: 1; transform: none; } }
+
+/* 彈窗頁首／頁尾固定區：更乾淨的分隔 */
+#bookingModalHeader, #customerDetailHeader { background: rgba(255,255,255,.88); }
+#bookingModalFooter {
+  padding-bottom: max(.75rem, var(--fx-safe-b));
+  box-shadow: 0 -10px 24px rgba(82,56,49,.05);
+}
+#bookingModalFooter button, .issue-coupon-actions button { min-height: 2.9rem; border-radius: 1rem; font-weight: 800; }
+
+/* 步驟標題圓點 */
+.fuyu-section-heading::before {
+  background: linear-gradient(135deg, #f8e9e6, #f1dad5);
+  box-shadow: inset 0 0 0 1px rgba(176,122,122,.18);
+}
+
+/* ---------- 9. 分頁切換、膠囊篩選 ---------- */
+.tab-active, .subtab-active, .cat-pill-active, .detail-tab.active {
+  box-shadow: 0 4px 12px rgba(126,82,84,.2);
+}
+.detail-tab-bar, .portal-booking-tabs, .portal-past-filters, .management-subnav, #adminMainNav {
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+}
+.detail-tab, .portal-past-filter { scroll-snap-align: center; }
+
+/* ---------- 10. 看板 / 行事曆 ---------- */
+#calendarGrid { gap: 3px; }
+#calendarGrid > * { border-radius: .85rem; transition: background-color .15s ease, box-shadow .15s ease, transform .12s ease; }
+#calendarGrid > *:active { transform: scale(.97); }
+#boardDateLabel { font-weight: 850; color: var(--fx-ink); }
+#boardStatsRow button {
+  border-radius: 1rem;
+  border: 1px solid var(--fx-line);
+  box-shadow: var(--fx-sh-sm);
+}
+#dayBookingsList > * { border-radius: 1.1rem; }
+
+/* 預約卡 / 時序卡左側色條更精緻 */
+#dayBookingsList [class*="border-l-"] { border-left-width: 4px; }
+
+/* ---------- 11. 財務、數據、金額呈現 ---------- */
+.dashboard-kpi {
+  border-radius: 1.15rem;
+  background: linear-gradient(145deg, #fffdfb, #faf3ee);
+  border: 1px solid var(--fx-line);
+  box-shadow: var(--fx-sh-sm);
+}
+.dashboard-chart { border-radius: 1rem 1rem 0 0; }
+.dashboard-bar.income  { background: linear-gradient(180deg, #c58f8f, #8a5a5c); }
+.dashboard-bar.expense { background: linear-gradient(180deg, #e3c9b8, #cfa88f); }
+.fy-amt--plus  { color: var(--fx-ok); }
+.fy-amt--minus { color: var(--fx-danger); }
+.balance-card { border-radius: 1.2rem; }
+.finance-summary-card { border-radius: 1.4rem; }
+table { border-collapse: separate; border-spacing: 0; }
+.dashboard-table-wrap { border-radius: 1rem; border: 1px solid var(--fx-line); -webkit-overflow-scrolling: touch; }
+.dashboard-table-wrap thead th { position: sticky; top: 0; background: #faf4f0; z-index: 1; }
+
+/* ---------- 12. 狀態徽章與提示條 ---------- */
+.fy-alert { border-radius: 1rem; }
+.q-badge-type, .q-badge-req, .portal-past-status, .portal-appointment-status {
+  letter-spacing: .02em;
+}
+
+/* ---------- 13. 載入中遮罩 ---------- */
+#loadingOverlay { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+#loadingOverlay > div {
+  border-radius: 1.4rem !important;
+  padding: 1.4rem 1.8rem !important;
+  box-shadow: var(--fx-sh-lg);
+}
+
+/* ---------- 14. 登入頁 ---------- */
+#adminLoginPage { padding-top: max(3rem, 8vh); }
+#adminLoginPage > div, #adminLoginPage .glass-card {
+  border-radius: 1.75rem;
+  box-shadow: 0 2px 6px rgba(82,56,49,.05), 0 24px 60px rgba(126,82,84,.12);
+}
+
+/* ---------- 15. 客戶端（會員頁）---------- */
+#customerView { padding-bottom: max(2rem, calc(1.2rem + var(--fx-safe-b))); }
+.portal-appointment-card, .portal-past-booking {
+  border-radius: 1.2rem;
+  box-shadow: var(--fx-sh-sm);
+  transition: box-shadow .2s ease, transform .15s ease;
+}
+.portal-appointment-action { min-height: 2.75rem; border-radius: .9rem; }
+.portal-booking-tab { min-height: 2.9rem; }
+
+/* ---------- 16. 捲軸（桌面／iPad 外接滑鼠） ---------- */
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #e3d3ca; border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
+  ::-webkit-scrollbar-thumb:hover { background: #d3bcb0; background-clip: content-box; border: 3px solid transparent; }
+}
+
+/* ---------- 17. iPad 版面（直式 ≥768、橫式 ≥1024） ---------- */
+@media (min-width: 768px) {
+  #adminView, #adminMainNavWrap > div, header.sticky > div { max-width: 72rem; }
+  #adminView { padding-left: 1.5rem; padding-right: 1.5rem; padding-top: 1rem; }
+  header.sticky > div { padding-left: 1.5rem; padding-right: 1.5rem; }
+  #adminMainNav { gap: .35rem; }
+  #adminMainNav button { min-height: 2.9rem; padding-left: 1.15rem; padding-right: 1.15rem; font-size: .86rem; border-radius: 1rem; }
+  #boardStatsRow { gap: .75rem; }
+  #boardStatsRow button { min-height: 3.4rem; }
+  #calendarGrid { gap: 6px; }
+  #customerView { max-width: 40rem; }
+  .dashboard-chart { height: 15rem; }
+}
+@media (min-width: 1024px) {
+  #adminView { max-width: 80rem; }
+  header.sticky > div, #adminMainNavWrap > div { max-width: 80rem; }
+}
+
+/* iPad 橫式 / 手機橫式：左右安全區 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .modal-backdrop > div { max-height: calc(100dvh - 1rem) !important; }
+  header.sticky { position: static; }
+}
+
+/* ---------- 18. 淺色導向微動畫、尊重「減少動態效果」 ---------- */
+@keyframes fxFadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+#tab-home:not(.hidden), #tab-customers:not(.hidden), #tab-finance:not(.hidden),
+#tab-dashboard:not(.hidden), #tab-coupons:not(.hidden), #tab-management:not(.hidden) {
+  animation: fxFadeUp .28s var(--fx-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ---------- 19. 列印：隱藏導覽與按鈕 ---------- */
+@media print {
+  header.sticky, #adminMainNavWrap, #backToTopFab, #toastBox, .modal-backdrop { display: none !important; }
+  body { background: #fff !important; padding: 0 !important; }
+  .glass-card { box-shadow: none !important; break-inside: avoid; }
+}
