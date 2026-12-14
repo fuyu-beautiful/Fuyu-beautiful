@@ -65,6 +65,8 @@
     const PENDING_REQUESTS_TTL_MS = 30000;
     const adminFirestorePromises_ = { customers: null, catalog: null, blockedSlots: null };
     const blockedDateReadPromises_ = {};
+    const bookingRangeReadPromises_ = Object.create(null);
+    let blockedSlotsCollectionKnownEmpty_ = null;
     let blockedDateLoadingGeneration_ = 0;
     let adminFirestoreSessionGeneration_ = 0;
     let managementSubTabGeneration_ = 0;
@@ -374,87 +376,165 @@
       return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     }
 
+    function stableApiValue_(value) {
+      if (Array.isArray(value)) return value.map(stableApiValue_);
+      if (!value || typeof value !== "object") return value;
+      const out = {};
+      Object.keys(value).sort().forEach(key => {
+        if (["password", "firebaseIdToken", "lineIdToken", "operationId"].includes(key)) return;
+        out[key] = stableApiValue_(value[key]);
+      });
+      return out;
+    }
+
+    function stableApiSignature_(value) {
+      const text = JSON.stringify(stableApiValue_(value || {}));
+      // Two independent 32-bit FNV-style hashes keep localStorage keys short.
+      let h1 = 2166136261, h2 = 0x9e3779b9;
+      for (let i = 0; i < text.length; i++) {
+        const c = text.charCodeAt(i);
+        h1 ^= c; h1 = Math.imul(h1, 16777619);
+        h2 ^= c + ((i & 255) << 8); h2 = Math.imul(h2, 2246822519);
+      }
+      return (h1 >>> 0).toString(16) + (h2 >>> 0).toString(16) + text.length.toString(16);
+    }
+
+    const IDEMPOTENT_CLIENT_ACTIONS_ = new Set([
+      "settleBookingAdmin", "revertBookingSettlementAdmin", "addTopUpAdmin", "refundTopUpAdmin",
+      "transferBalanceAdmin", "savePackageAdmin", "usePackageSessionAdmin", "issueCouponAdmin",
+      "issueCouponToAllAdmin", "voidCouponAdmin", "deleteCouponAdmin", "addExpenseAdmin", "deleteExpenseAdmin"
+    ]);
+
+    const MUTATING_CLIENT_ACTIONS_ = new Set([
+      "saveConsultationQuestionsAdmin", "saveSiteSettingsAdmin", "quickUpdateBookingStatus",
+      "settleBookingAdmin", "revertBookingSettlementAdmin", "saveBookingAdmin", "deleteBookingAdmin",
+      "saveCustomerAdmin", "deleteCustomerAdmin", "resetCustomerLineBindingAdmin", "createCustomerPortalLinkAdmin",
+      "toggleConsultationVisibilityAdmin", "addTopUpAdmin", "refundTopUpAdmin", "transferBalanceAdmin",
+      "issueCouponAdmin", "issueCouponToAllAdmin", "voidCouponAdmin", "deleteCouponAdmin", "saveCouponRuleAdmin",
+      "addExpenseAdmin", "deleteExpenseAdmin", "saveCatalogItemAdmin", "deleteCatalogItemAdmin",
+      "saveBlockedSlotAdmin", "deleteBlockedSlotAdmin", "savePackageAdmin", "usePackageSessionAdmin",
+      "deletePackageAdmin", "savePackageCatalogItemAdmin", "saveTagCatalogAdmin", "renameTagCatalogAdmin",
+      "deletePackageCatalogItemAdmin", "mirrorBookingToCustomerPortalAdmin", "deleteBookingPortalMirrorAdmin",
+      "logFirebaseCustomerOperation", "logFirebaseOperation", "rebindCustomerLineSelf",
+      "submitCustomerConsultation", "submitConsultation", "submitConsultationAndRegister",
+      "submitCustomerBookingRequest", "requestCustomerBookingChange"
+    ]);
+
+    function getOrCreateClientOperationId_(action, requestBody) {
+      const signature = stableApiSignature_({ action: action, body: requestBody });
+      const storageKey = "fuyu_pending_api_operation_v1:" + action + ":" + signature;
+      try {
+        const stored = localStorage.getItem(storageKey);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (parsed && parsed.id && (!parsed.createdAt || Date.now() - parsed.createdAt < 7 * 24 * 60 * 60 * 1000)) {
+            return { id: parsed.id, storageKey: storageKey };
+          }
+          localStorage.removeItem(storageKey);
+        }
+        const id = newClientOperationId("FUYU");
+        localStorage.setItem(storageKey, JSON.stringify({ id: id, createdAt: Date.now() }));
+        return { id: id, storageKey: storageKey };
+      } catch (_) {
+        // Private browsing／儲存空間受限時退回記憶體操作識別碼；本次頁面仍可防止重送。
+        if (!window.__fuyuVolatileOperationIds) window.__fuyuVolatileOperationIds = Object.create(null);
+        if (!window.__fuyuVolatileOperationIds[storageKey]) window.__fuyuVolatileOperationIds[storageKey] = newClientOperationId("FUYU");
+        return { id: window.__fuyuVolatileOperationIds[storageKey], storageKey: "", memoryKey: storageKey };
+      }
+    }
+
     async function apiPost(payload) {
-      const actionKey = String(payload && payload.action || "req");
+      const originalPayload = payload && typeof payload === "object" ? payload : {};
+      const actionKey = String(originalPayload.action || "req");
       const measureApiRead = !!(loginReadDiagnostics_ && LOGIN_READ_API_ACTIONS_.has(actionKey));
       const apiReadStartedAt = measureApiRead ? loginPerfNow_() : 0;
-      // 客戶端請求附帶 LIFF ID Token，供 GAS 後端驗證；保留既有欄位以維持舊版 API 相容。
       const customerAuthActions = [
         "getCustomerPortalData", "getCustomerPortalHistory", "getCustomerPortalSignature", "rebindCustomerLineSelf",
-        "submitCustomerConsultation", "submitCustomerBookingRequest",
+        "submitCustomerConsultation", "submitConsultation", "submitConsultationAndRegister", "submitCustomerBookingRequest",
         "requestCustomerBookingChange"
       ];
       if (state.portalLineIdToken && customerAuthActions.indexOf(actionKey) !== -1) {
         payload = {
-          ...payload,
+          ...originalPayload,
           lineIdToken: state.portalLineIdToken,
-          ...(payload.payload && typeof payload.payload === "object"
-            ? { payload: { ...payload.payload, lineIdToken: state.portalLineIdToken } }
+          ...(originalPayload.payload && typeof originalPayload.payload === "object"
+            ? { payload: { ...originalPayload.payload, lineIdToken: state.portalLineIdToken } }
             : {})
         };
+      } else {
+        payload = { ...originalPayload };
       }
-      const isWriteAction = [
-        "settleBookingAdmin", "revertBookingSettlementAdmin", "saveBookingAdmin", "deleteBookingAdmin",
-        "addTopUpAdmin", "refundTopUpAdmin", "transferBalanceAdmin",
-        "addExpenseAdmin", "savePackageAdmin", "usePackageSessionAdmin",
-        "saveCustomerAdmin", "deleteCustomerAdmin",
-        "submitCustomerConsultation",
-        "requestCustomerBookingChange", "mirrorBookingToCustomerPortalAdmin"
-      ].indexOf(actionKey) !== -1;
 
-      if (isWriteAction && state.inFlightActions[actionKey]) {
-        const dupErr = new Error("系統正在處理上一筆送出，請稍候勿重複點擊");
+      const isWriteAction = MUTATING_CLIENT_ACTIONS_.has(actionKey);
+      let pendingOperation = null;
+      if (IDEMPOTENT_CLIENT_ACTIONS_.has(actionKey)) {
+        pendingOperation = getOrCreateClientOperationId_(actionKey, payload);
+        payload.operationId = pendingOperation.id;
+        if (payload.payload && typeof payload.payload === "object") {
+          payload.payload = { ...payload.payload, operationId: pendingOperation.id };
+        }
+      }
+
+      const requestSignature = stableApiSignature_({ action: actionKey, body: payload });
+      const inflightKey = actionKey + ":" + requestSignature;
+      if (isWriteAction && state.inFlightActions[inflightKey]) {
+        const dupErr = new Error("相同操作正在處理，請稍候勿重複點擊");
         dupErr.code = "IN_FLIGHT";
         throw dupErr;
       }
-      if (isWriteAction) state.inFlightActions[actionKey] = true;
+      if (isWriteAction) state.inFlightActions[inflightKey] = true;
 
       const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
       const timeoutMs = getTimeoutForAction(actionKey);
       const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
       const firebaseAdminActions = ["verifyAdminAndLoadAll", "getAdminDeltaSync", "getCustomerPortalPreviewDataAdmin", "saveSiteSettingsAdmin", "saveConsultationQuestionsAdmin", "getSignatureDataAdmin", "loadAdminBookingsRangeAdmin", "loadPendingBookingRequestsAdmin", "mirrorBookingToCustomerPortalAdmin", "deleteBookingPortalMirrorAdmin", "getFinanceReportAdmin", "getAdminActivityAdmin", "quickUpdateBookingStatus", "settleBookingAdmin", "revertBookingSettlementAdmin", "saveBookingAdmin", "deleteBookingAdmin", "saveCustomerAdmin", "deleteCustomerAdmin", "resetCustomerLineBindingAdmin", "createCustomerPortalLinkAdmin", "toggleConsultationVisibilityAdmin", "addTopUpAdmin", "refundTopUpAdmin", "transferBalanceAdmin", "issueCouponAdmin", "issueCouponToAllAdmin", "voidCouponAdmin", "deleteCouponAdmin", "saveCouponRuleAdmin", "addExpenseAdmin", "deleteExpenseAdmin", "saveCatalogItemAdmin", "deleteCatalogItemAdmin", "saveBlockedSlotAdmin", "deleteBlockedSlotAdmin", "savePackageAdmin", "usePackageSessionAdmin", "deletePackageAdmin", "savePackageCatalogItemAdmin", "saveTagCatalogAdmin", "renameTagCatalogAdmin", "deletePackageCatalogItemAdmin", "logFirebaseCustomerOperation", "logFirebaseOperation"];
-      if (firebaseAdminActions.indexOf(actionKey) !== -1 && fuyuFirebaseAuth && fuyuFirebaseAuth.currentUser) {
-        payload = { ...payload, firebaseIdToken: await fuyuFirebaseAuth.currentUser.getIdToken(false) };
-      }
-      let res;
       try {
-        res = await fetch(API_URL, {
+        // Token 取得放在 try/finally 內，確保驗證失敗、逾時或網路錯誤都會清除忙碌狀態。
+        if (firebaseAdminActions.indexOf(actionKey) !== -1 && fuyuFirebaseAuth && fuyuFirebaseAuth.currentUser) {
+          payload.firebaseIdToken = await fuyuFirebaseAuth.currentUser.getIdToken(false);
+        }
+        const res = await fetch(API_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify(payload),
           signal: ctrl ? ctrl.signal : undefined
         });
+        let data;
+        try {
+          data = await res.json();
+        } catch (_) {
+          const parseErr = new Error("伺服器回應異常，請稍後重新整理確認操作狀態");
+          parseErr.code = "BAD_RESPONSE";
+          throw parseErr;
+        }
+        if (!res.ok || (data && (data.ok === false || data.error))) {
+          const err = new Error(data && (data.error || data.message) || ("伺服器回應 HTTP " + res.status));
+          err.code = data && data.code || (res.status >= 500 ? "HTTP_SERVER_ERROR" : "HTTP_ERROR");
+          throw err;
+        }
+        if (pendingOperation && pendingOperation.storageKey) {
+          try { localStorage.removeItem(pendingOperation.storageKey); } catch (_) {}
+        }
+        if (pendingOperation && !pendingOperation.storageKey && pendingOperation.memoryKey && window.__fuyuVolatileOperationIds) {
+          delete window.__fuyuVolatileOperationIds[pendingOperation.memoryKey];
+        }
+        if (measureApiRead) {
+          const requestCount = Array.isArray(data && data.requests) ? data.requests.length : null;
+          recordLoginReadMetric_("Apps Script", actionKey, loginPerfNow_() - apiReadStartedAt, requestCount, true);
+        }
+        return data;
       } catch (netErr) {
         if (measureApiRead) recordLoginReadMetric_("Apps Script", actionKey, loginPerfNow_() - apiReadStartedAt, null, false);
-        const e2 = new Error(netErr && netErr.name === "AbortError"
-          ? "連線逾時，請先點右上角「⚡ 同步」確認是否已入帳，再決定是否重送"
-          : "網路連線失敗，請檢查網路後再試");
-        e2.code = "NETWORK_ERROR";
-        throw e2;
+        if (netErr && netErr.code) throw netErr;
+        const converted = new Error(netErr && netErr.name === "AbortError"
+          ? "連線逾時。系統會保留本次操作識別碼；請先同步並核對結果，再重試，避免重複入帳。"
+          : "網路或登入驗證失敗，請檢查網路／重新登入後再試；本次操作識別碼已保留。 ");
+        converted.code = netErr && netErr.name === "AbortError" ? "NETWORK_TIMEOUT" : "NETWORK_ERROR";
+        throw converted;
       } finally {
         if (timer) clearTimeout(timer);
-        if (isWriteAction) delete state.inFlightActions[actionKey];
+        if (isWriteAction) delete state.inFlightActions[inflightKey];
       }
-      let data;
-      try {
-        data = await res.json();
-      } catch (_) {
-        if (measureApiRead) recordLoginReadMetric_("Apps Script", actionKey, loginPerfNow_() - apiReadStartedAt, null, false);
-        const e3 = new Error("伺服器回應異常，請稍後再試");
-        e3.code = "BAD_RESPONSE";
-        throw e3;
-      }
-      if (data && (data.ok === false || data.error)) {
-        if (measureApiRead) recordLoginReadMetric_("Apps Script", actionKey, loginPerfNow_() - apiReadStartedAt, null, false);
-        const err = new Error(data.error || "操作失敗");
-        err.code = data.code || "API_ERROR";
-        throw err;
-      }
-      if (measureApiRead) {
-        const requestCount = Array.isArray(data && data.requests) ? data.requests.length : null;
-        recordLoginReadMetric_("Apps Script", actionKey, loginPerfNow_() - apiReadStartedAt, requestCount, true);
-      }
-      return data;
     }
 
     function getFrontendBaseUrl() {
@@ -851,7 +931,6 @@
       const d = String(dateStr || "").trim();
       if (!d || (!state.adminPassword && !state.adminFirebaseUser)) return false;
       if (!state.bookingsFirestoreReady && isDateInSnapshotWindow(d)) return true;
-      // 載入該日所在月份整月
       const ym = d.slice(0, 7);
       const from = ym + "-01";
       const lastDay = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
@@ -860,41 +939,45 @@
       if (state.bookingRangeLoaded && state.bookingRangeLoaded[key]) return true;
       state.bookingFirestoreLoaded = state.bookingFirestoreLoaded || {};
       if (state.bookingFirestoreLoaded[key]) return true;
-      try {
-        if (!silent) setLoading(true, "載入該月歷史預約...");
-        let loadedFromFirestore = false;
+      if (bookingRangeReadPromises_[key]) return bookingRangeReadPromises_[key];
+
+      const promise = (async () => {
         try {
-          const firestoreRows = await loadBookingsFromFirestoreRange_(from, to);
-          const keep = (state.bookings || []).filter(b => String(b.date || "") < from || String(b.date || "") > to);
-          state.bookings = keep.concat(firestoreRows);
-          loadedFromFirestore = true;
-        } catch (firestoreErr) {
-          console.warn("Firestore 預約讀取失敗，改用 Apps Script fallback", firestoreErr);
-          const res = await apiPost({
-            action: "loadAdminBookingsRangeAdmin",
-            password: state.adminPassword,
-            rangeFrom: from,
-            rangeTo: to
-          });
-          const fallbackRows = Array.isArray(res.bookings) ? res.bookings : [];
-          const keepFallback = (state.bookings || []).filter(b => String(b.date || "") < from || String(b.date || "") > to);
-          state.bookings = keepFallback.concat(fallbackRows);
+          if (!silent) setLoading(true, "載入該月歷史預約...");
+          try {
+            const firestoreRows = await loadBookingsFromFirestoreRange_(from, to);
+            const keep = (state.bookings || []).filter(b => String(b.date || "") < from || String(b.date || "") > to);
+            state.bookings = keep.concat(firestoreRows);
+          } catch (firestoreErr) {
+            console.warn("Firestore 預約讀取失敗，改用 Apps Script fallback", firestoreErr);
+            const res = await apiPost({
+              action: "loadAdminBookingsRangeAdmin",
+              password: state.adminPassword,
+              rangeFrom: from,
+              rangeTo: to
+            });
+            const fallbackRows = Array.isArray(res.bookings) ? res.bookings : [];
+            const keepFallback = (state.bookings || []).filter(b => String(b.date || "") < from || String(b.date || "") > to);
+            state.bookings = keepFallback.concat(fallbackRows);
+          }
+          if (!state.bookingRangeLoaded) state.bookingRangeLoaded = {};
+          state.bookingRangeLoaded[key] = true;
+          state.bookingFirestoreLoaded[key] = true;
+          if (state.snapshotMeta) {
+            if (!state.snapshotMeta.bookingFrom || from < state.snapshotMeta.bookingFrom) state.snapshotMeta.bookingFrom = from;
+            if (!state.snapshotMeta.bookingTo || to > state.snapshotMeta.bookingTo) state.snapshotMeta.bookingTo = to;
+          }
+          return true;
+        } catch (err) {
+          if (!silent) showToast(err.message || "載入歷史預約失敗", true);
+          return false;
+        } finally {
+          if (!silent) setLoading(false);
+          if (bookingRangeReadPromises_[key] === promise) delete bookingRangeReadPromises_[key];
         }
-        if (!state.bookingRangeLoaded) state.bookingRangeLoaded = {};
-        state.bookingRangeLoaded[key] = true;
-        state.bookingFirestoreLoaded[key] = true;
-        // 擴展本地 window 標記，減少重複請求
-        if (state.snapshotMeta) {
-          if (!state.snapshotMeta.bookingFrom || from < state.snapshotMeta.bookingFrom) state.snapshotMeta.bookingFrom = from;
-          if (!state.snapshotMeta.bookingTo || to > state.snapshotMeta.bookingTo) state.snapshotMeta.bookingTo = to;
-        }
-        return true;
-      } catch (err) {
-        if (!silent) showToast(err.message || "載入歷史預約失敗", true);
-        return false;
-      } finally {
-        if (!silent) setLoading(false);
-      }
+      })();
+      bookingRangeReadPromises_[key] = promise;
+      return promise;
     }
 
     function firestoreBusinessFieldsEqual_(a, b, fields) {
@@ -999,12 +1082,14 @@
       if (!fuyuFirebaseDb || !state.isAdmin) return;
       const blkRef = fuyuFirebaseDb.collection("blockedSlots");
       const blkSnap = await measureLoginRead_("blockedSlots.collection.get", () => blkRef.get());
+      blockedSlotsCollectionKnownEmpty_ = !!blkSnap.empty;
       if (blkSnap.empty) {
         state.blockedSlots = (state.blockedSlots || []).map(item => normalizeBlockedForFirestore_(item));
         if (state.blockedSlots.length) {
           const batch = fuyuFirebaseDb.batch();
           state.blockedSlots.forEach(item => batch.set(blkRef.doc(item.id), item, { merge: true }));
           await batch.commit();
+          blockedSlotsCollectionKnownEmpty_ = false;
         }
       } else {
         state.blockedSlots = []; blkSnap.forEach(doc => state.blockedSlots.push({ id: doc.id, ...doc.data() }));
@@ -1026,13 +1111,16 @@
           const legacyRows = (state.blockedSlots || []).filter(item => String(item.date || "") === date);
           if (!rows.length && legacyRows.length) {
             // 只有日期查無資料但快照有舊列時，額外確認集合是否完全空白；全空時沿用既有相容播種。
-            const allSlots = await fuyuFirebaseDb.collection("blockedSlots").get();
-            if (allSlots.empty) {
+            // 每次都以 limit(1) 重新確認集合是否真的全空，避免快取的空集合狀態過期；最多只額外讀取 1 份文件。
+            const probe = await fuyuFirebaseDb.collection("blockedSlots").limit(1).get();
+            blockedSlotsCollectionKnownEmpty_ = !!probe.empty;
+            if (blockedSlotsCollectionKnownEmpty_) {
               const normalizedSlots = (state.blockedSlots || []).map(item => normalizeBlockedForFirestore_(item));
               if (normalizedSlots.length) {
                 const batch = fuyuFirebaseDb.batch();
                 normalizedSlots.forEach(item => { if (item.id) batch.set(fuyuFirebaseDb.collection("blockedSlots").doc(item.id), item, { merge: true }); });
                 await batch.commit();
+                blockedSlotsCollectionKnownEmpty_ = false;
               }
               state.blockedSlots = normalizedSlots;
               normalizedSlots.filter(item => String(item.date || "") === date).forEach(item => rows.push(item));
@@ -1179,7 +1267,11 @@
       if (Object.prototype.hasOwnProperty.call(snap, "bookingsFirestoreReady")) state.bookingsFirestoreReady = snap.bookingsFirestoreReady === true;
       if (Object.prototype.hasOwnProperty.call(snap, "pendingRequests")) state.pendingBookingRequests = Array.isArray(snap.pendingRequests) ? snap.pendingRequests : [];
       state.webAppUrl = snap.webAppUrl || state.webAppUrl || "";
-      if (Object.prototype.hasOwnProperty.call(snap, "analytics")) state.analytics = snap.analytics || null;
+      if (Object.prototype.hasOwnProperty.call(snap, "analytics")) {
+        state.analytics = snap.analytics || null;
+        state.analyticsNeedsRefresh = false;
+        state.analyticsRefreshFromVersion = "";
+      }
       // 寫入成功後回傳的完整快照應含 bookings／customers；若缺核心欄位視為不完整
       if (Object.prototype.hasOwnProperty.call(snap, "catalog")) state.catalog = snap.catalog || [];
       if (Object.prototype.hasOwnProperty.call(snap, "customers")) {
@@ -1246,7 +1338,32 @@
     function applyAdminPatch(result) {
       if (!result || !result.partialUpdate || !result.patch) return false;
       const patch = result.patch || {};
-      if (result.dataVersion) state.dataVersion = String(result.dataVersion);
+      if (result.dataVersion) {
+        const incomingVersion = String(result.dataVersion);
+        const priorVersion = String(state.dataVersion || "");
+        if (!priorVersion || incomingVersion !== priorVersion) {
+          const analyticsRelevant = ["customers", "bookings", "transactions", "expenses", "packages"]
+            .some(key => Object.prototype.hasOwnProperty.call(patch, key));
+          if (analyticsRelevant) {
+            state.analyticsNeedsRefresh = true;
+            state.analyticsRefreshFromVersion = priorVersion || state.analyticsRefreshFromVersion || "";
+          }
+          // 僅財務相關 patch 使期間報表失效；優惠券狀態異動不必重讀帳務。
+          if (analyticsRelevant) {
+            state.financeReport = null;
+            state.financeReportKey = "";
+            state.financeReportPromise = null;
+            state.financeReportLoadingKey = "";
+            state.financeReportToken = (state.financeReportToken || 0) + 1;
+          }
+        }
+        state.dataVersion = incomingVersion;
+      }
+      function removeById(key, idKey, removeIds) {
+        if (!Array.isArray(removeIds) || !removeIds.length) return;
+        const removeSet = new Set(removeIds.map(id => String(id || "")));
+        state[key] = (Array.isArray(state[key]) ? state[key] : []).filter(row => !removeSet.has(String(row && row[idKey] || "")));
+      }
       function mergeById(key, idKey, rows, visibleFilter) {
         if (!Array.isArray(rows)) return;
         const old = Array.isArray(state[key]) ? state[key].slice() : [];
@@ -1266,11 +1383,21 @@
       mergeById('bookings', 'id', patch.bookings);
       mergeById('packages', 'id', patch.packages);
       mergeById('transactions', 'id', patch.transactions);
-      mergeById('coupons', 'couponId', patch.coupons, c => c);
+      removeById('coupons', 'couponId', patch.removeCoupons);
+      mergeById('coupons', 'couponId', patch.coupons, c => isAnniversaryCoupon(c) ? null : c);
       (state.customers || []).forEach(c => { c.visitCount = getCustomerEffectiveVisitCount(c); });
       try { renderHomeTab(); } catch (_) {}
       try { renderCustomersTab(); refreshSelectedCustomerDetailFromState_(); } catch (_) {}
-      try { renderFinanceTab(); } catch (_) {}
+      try {
+        const dashboardTab = document.getElementById("tab-dashboard");
+        if (dashboardTab && !dashboardTab.classList.contains("hidden") && state.analyticsNeedsRefresh) {
+          ensureDashboardAnalyticsFresh_().catch(err => showToast("數據分析更新失敗：" + (err.message || "請稍後重試"), true));
+        }
+      } catch (_) {}
+      try {
+        const financeTab = document.getElementById("tab-finance");
+        if (!financeTab || !financeTab.classList.contains("hidden")) renderFinanceTab();
+      } catch (_) {}
       try { renderCouponsTab(); } catch (_) {}
       try { if (state.financeSubTab === 'packages' && typeof renderPackagesFinanceList === 'function') renderPackagesFinanceList(); } catch (_) {}
       try { if (typeof renderCalendarGrid === 'function') renderCalendarGrid(); } catch (_) {}
@@ -1337,6 +1464,40 @@
       return true;
     }
 
+    async function ensureDashboardAnalyticsFresh_() {
+      if (!state.analyticsNeedsRefresh || !state.isAdmin) return null;
+      if (state.analyticsRefreshPromise) return state.analyticsRefreshPromise;
+      const clientVersion = String(state.analyticsRefreshFromVersion || "");
+      const promise = apiPost({
+        action: "getAdminDeltaSync",
+        password: state.adminPassword,
+        clientVersion: clientVersion,
+        forceRefresh: false
+      }).then(snap => {
+        if (snap && snap.unchanged) {
+          state.analyticsNeedsRefresh = false;
+          state.analyticsRefreshFromVersion = "";
+          return snap;
+        }
+        const incomingVersion = String(snap && snap.dataVersion || "");
+        const currentVersion = String(state.dataVersion || "");
+        if (currentVersion && incomingVersion && currentVersion !== incomingVersion) {
+          // 讀取期間又有更新，避免舊快照覆蓋較新的局部資料；保留 dirty 標記供下次進入數據頁重試。
+          state.analyticsRefreshFromVersion = incomingVersion;
+          state.analyticsNeedsRefresh = true;
+          return snap;
+        }
+        applyAdminSnapshot(snap);
+        state.analyticsNeedsRefresh = false;
+        state.analyticsRefreshFromVersion = "";
+        return snap;
+      }).finally(() => {
+        if (state.analyticsRefreshPromise === promise) state.analyticsRefreshPromise = null;
+      });
+      state.analyticsRefreshPromise = promise;
+      return promise;
+    }
+
     async function switchAdminTab(tabName) {
       if (["customers", "coupons"].includes(tabName)) {
         setLoading(true, "載入會員資料...");
@@ -1357,7 +1518,10 @@
         switchManagementSubTab("catalog");
       }
       if (tabName === "customers" && typeof renderCustomersTab === "function") renderCustomersTab();
-      if (tabName === "dashboard" && typeof renderDashboardTab === "function") renderDashboardTab();
+      if (tabName === "dashboard" && typeof renderDashboardTab === "function") {
+        renderDashboardTab();
+        ensureDashboardAnalyticsFresh_().catch(err => showToast("數據分析更新失敗：" + (err.message || "請稍後重試"), true));
+      }
       if (tabName === "coupons" && typeof renderCouponsTab === "function") renderCouponsTab();
       if (tabName === "finance" && typeof renderFinanceTab === "function") renderFinanceTab();
     }
@@ -5605,7 +5769,7 @@
           }
         });
         const wasNewPackage = document.getElementById("pkg_createIfMissing").value === "true";
-        applyAdminSnapshot(snap);
+        await applyMutationResult(snap);
         closePackageModal();
         if (!document.getElementById("settleModal").classList.contains("hidden")) {
           const curBkId = document.getElementById("st_bookingId").value;
@@ -5615,7 +5779,8 @@
           refreshCustomerDetail_(customerId, false);
         }
         if (state.financeSubTab === "packages") renderPackagesFinanceList();
-        if (typeof renderFinanceTab === "function") renderFinanceTab();
+        const financeTab = document.getElementById("tab-finance");
+        if (financeTab && !financeTab.classList.contains("hidden") && typeof renderFinanceTab === "function") renderFinanceTab();
         showToast(wasNewPackage ? "已新增會員套票方案" : "已更新套票方案");
       } catch (err) {
         showToast(err.message || "儲存套票失敗", true);
@@ -5634,7 +5799,7 @@
           password: state.adminPassword,
           packageId
         });
-        applyAdminSnapshot(snap);
+        await applyMutationResult(snap);
         if (!document.getElementById("customerDetailModal").classList.contains("hidden")) {
           refreshCustomerDetail_(customerId, false);
         }
@@ -6367,7 +6532,8 @@
         });
         await applyMutationResult(snap, { customerId });
         closeTopUpModal();
-        if (typeof renderFinanceTab === "function") renderFinanceTab();
+        const financeTab = document.getElementById("tab-finance");
+        if (financeTab && !financeTab.classList.contains("hidden") && typeof renderFinanceTab === "function") renderFinanceTab();
         if (typeof renderCustomersTab === "function") renderCustomersTab();
         showToast("儲值入帳成功");
       } catch (err) {
@@ -6738,7 +6904,7 @@
           password: state.adminPassword,
           payload
         });
-        applyAdminSnapshot(snap);
+        await applyMutationResult(snap);
         closeIssueCouponModal();
         showToast(mode === "all" ? `已成功發放優惠券給全體 ${state.customers.length} 位會員！` : "已發放優惠券");
       } catch (err) {
@@ -6754,7 +6920,7 @@
       try {
         setLoading(true, "作廢優惠券中...");
         const snap = await apiPost({ action: "voidCouponAdmin", password: state.adminPassword, couponId });
-        applyAdminSnapshot(snap);
+        await applyMutationResult(snap);
         showToast("已作廢該優惠券");
       } catch (err) {
         showToast(err.message || "作廢失敗", true);
@@ -7832,7 +7998,7 @@
       try {
         setLoading(true, "刪除優惠券中...");
         const snap = await apiPost({ action: "deleteCouponAdmin", password: state.adminPassword, couponId });
-        applyAdminSnapshot(snap);
+        await applyMutationResult(snap);
         showToast("已刪除該優惠券（無留存紀錄）");
       } catch (err) {
         showToast(err.message || "刪除失敗", true);
