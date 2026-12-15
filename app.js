@@ -3943,8 +3943,7 @@
       if (!reason) return showToast("請填寫退回原因", true);
       if (cashRefundAmount < 0 || cashRefundAmount > maxCash) return showToast(`實際退款需介於 $0 至 $${maxCash}`, true);
       if (cashRefundAmount > 0 && ["現金", "轉帳"].indexOf(refundMethod) === -1) return showToast("退款金額大於 0 時，請選擇現金或轉帳方式", true);
-      const confirmed = confirm(`確認退回此筆結算？\n\n${b.customerName}｜${b.date} ${b.startTime}\n退回狀態：${targetStatus}\n實際現金／轉帳退款：$${cashRefundAmount.toLocaleString()}${cashRefundAmount ? `（${refundMethod}）` : "（未退款）"}\n原因：${reason}\n\n儲值／套票堂數／優惠券將按原結算記錄回沖。`);
-      if (!confirmed) return;
+      // 本視窗已完整顯示回沖明細；避免再跳出難以閱讀的瀏覽器原生確認框。
       const btn = document.getElementById("sr_submitBtn");
       try {
         setButtonBusy(btn, true, "回沖中...");
@@ -4780,37 +4779,62 @@
       }
     }
 
-    async function handleDeleteCurrentBooking() {
+    function handleDeleteCurrentBooking() {
       const bkId = document.getElementById("bk_id").value;
-      if (!bkId || !confirm("確定要刪除此筆預約嗎？")) return;
+      const booking = (state.bookings || []).find(x => String(x.id) === String(bkId));
+      if (!bkId || !booking) return showToast("找不到這筆預約，請重新同步", true);
+      const completed = String(booking.status || "") === "已完成";
+      const modal = document.getElementById("deleteBookingModal");
+      document.getElementById("db_bookingId").value = bkId;
+      document.getElementById("db_bookingInfo").innerHTML = `<strong>${esc(booking.customerName || "未指定會員")}</strong><br>${esc(booking.date || "")} ${esc(booking.startTime || "")} · ${esc(booking.service || "未指定服務")}`;
+      document.getElementById("db_completedWarning").classList.toggle("hidden", !completed);
+      document.getElementById("db_refundFields").classList.toggle("hidden", !completed);
+      document.getElementById("db_cashRefundAmount").value = "0";
+      document.getElementById("db_refundMethod").value = "";
+      const maxCash = completed ? getBookingCashCollectedA(booking, state.transactions || []) : 0;
+      document.getElementById("db_cashRefundAmount").max = String(maxCash);
+      document.getElementById("db_refundLimit").textContent = `實際退款上限 $${maxCash.toLocaleString()}；未實際退款請填 0。`;
+      modal.classList.remove("hidden");
+    }
+
+    function closeDeleteBookingModal() {
+      const modal = document.getElementById("deleteBookingModal");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    async function confirmDeleteBooking() {
+      const bkId = document.getElementById("db_bookingId").value;
+      const booking = (state.bookings || []).find(x => String(x.id) === String(bkId));
+      if (!booking) return showToast("預約資料已更新，請重新同步後再操作", true);
+      const completed = String(booking.status || "") === "已完成";
+      let cashRefundAmount = 0;
+      let refundMethod = "";
+      if (completed) {
+        cashRefundAmount = safeMoney(document.getElementById("db_cashRefundAmount").value, -1);
+        refundMethod = document.getElementById("db_refundMethod").value;
+        const maxCash = getBookingCashCollectedA(booking, state.transactions || []);
+        if (cashRefundAmount < 0 || cashRefundAmount > maxCash) return showToast(`實際退款需介於 $0 至 $${maxCash}`, true);
+        if (cashRefundAmount > 0 && !["現金", "轉帳"].includes(refundMethod)) return showToast("退款金額大於 0 時，請選擇退款方式", true);
+        if (cashRefundAmount === 0) refundMethod = "";
+      }
+      const btn = document.getElementById("db_confirmBtn");
       try {
-        setLoading(true, "刪除預約中...");
-        const booking = state.bookings.find(x => String(x.id) === String(bkId));
-        let cashRefundAmount = 0, refundMethod = "";
-        if (booking && booking.status === "已完成") {
-          const maxCash = getBookingCashCollectedA(booking, state.transactions || []);
-          const raw = prompt(`此預約已完成。請輸入實際退還現金／轉帳金額（上限 $${maxCash}；未實際退現請輸入 0）：`, "0");
-          if (raw === null) return;
-          cashRefundAmount = safeMoney(raw, -1);
-          if (cashRefundAmount < 0 || cashRefundAmount > maxCash) return showToast(`退款金額需介於 $0 至 $${maxCash}`, true);
-          if (cashRefundAmount > 0) {
-            refundMethod = prompt("請輸入退款方式：現金 或 轉帳", "現金");
-            if (["現金", "轉帳"].indexOf(String(refundMethod || "").trim()) === -1) return showToast("退款方式僅接受「現金」或「轉帳」", true);
-          }
-        }
-        if (booking && booking.status === "已完成") {
-          // 已完成預約涉及退款、儲值、套票與帳務，暫時保留 Apps Script 原子流程。
+        setButtonBusy(btn, true, "刪除中...");
+        setLoading(true, "核對預約與帳務後刪除...");
+        if (completed) {
           const snap = await apiPost({ action: "deleteBookingAdmin", password: state.adminPassword, bookingId: bkId, cashRefundAmount, refundMethod });
           await ensureSnapshotFresh(snap, { expectBookingGone: bkId });
           await deleteBookingFromFirestore_({ ...(booking || {}), id: bkId }, false);
         } else {
           await deleteBookingFromFirestore_(booking);
         }
+        closeDeleteBookingModal();
         closeBookingModal();
-        showToast("已取消預約");
+        showToast("已刪除預約");
       } catch (err) {
         showToast(err.message || "刪除失敗", true);
       } finally {
+        setButtonBusy(btn, false);
         setLoading(false);
       }
     }

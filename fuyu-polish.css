@@ -393,3 +393,10 @@ table { border-collapse: separate; border-spacing: 0; }
   body { background: #fff !important; padding: 0 !important; }
   .glass-card { box-shadow: none !important; break-inside: avoid; }
 }
+
+/* 預約刪除／退回操作視窗：一致的柔和卡片與清楚的危險操作層級 */
+.fuyu-action-modal { border:1px solid rgba(190,150,130,.22); box-shadow:0 24px 70px rgba(65,42,32,.22); animation:fuyuModalIn .18s ease-out; }
+@keyframes fuyuModalIn { from { opacity:0; transform:translateY(8px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+#deleteBookingModal input, #deleteBookingModal select, #settlementReversalModal input, #settlementReversalModal select { min-height:44px; font-size:14px; }
+#deleteBookingModal button, #settlementReversalModal button { transition:background-color .15s ease, transform .15s ease, box-shadow .15s ease; }
+#deleteBookingModal button:active, #settlementReversalModal button:active { transform:scale(.985); }
