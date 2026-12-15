@@ -871,10 +871,17 @@
       payload.id = id;
       const bookingIdInput = document.getElementById("bk_id");
       if (bookingIdInput) bookingIdInput.value = id;
+      const clientRequestStartedAt = loginPerfNow_();
       const result = await apiPost({ action: "saveBookingAdmin", payload: booking });
+      if (result && result.performance) {
+        console.info("[馥語美學] 預約儲存效能", {
+          clientRoundTripMs: Math.round(loginPerfNow_() - clientRequestStartedAt),
+          server: result.performance
+        });
+      }
       applyBookingSaveResult(result);
-      await logFirebaseOperation_(previousBooking ? "修改預約" : "新增預約", `${booking.date} ${booking.startTime} ${booking.customerName || ""}`, previousBooking || {}, booking);
-      renderHomeTab();
+      // GAS saveBookingAdmin 已在同一筆寫入請求中留下永久操作紀錄；
+      // applyBookingSaveResult 已更新並重繪相關畫面，不再重複 renderHomeTab。
       return result.booking || booking;
     }
 
@@ -882,16 +889,19 @@
       if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) throw new Error("Firebase 登入狀態已失效，請重新登入");
       if (!booking || !booking.id) throw new Error("找不到預約編號，無法刪除");
       if (syncCustomerPortal) {
+        const deleteRequestStartedAt = loginPerfNow_();
         const result = await apiPost({ action: "deleteBookingPortalMirrorAdmin", bookingId: String(booking.id) });
+        if (result && result.performance) {
+          console.info("[馥語美學] 預約刪除效能", {
+            clientRoundTripMs: Math.round(loginPerfNow_() - deleteRequestStartedAt),
+            server: result.performance
+          });
+        }
         if (result && result.dataVersion) state.dataVersion = String(result.dataVersion);
       }
       state.bookings = (state.bookings || []).filter(b => String(b.id) !== String(booking.id));
       renderHomeTab();
-      try {
-        await logFirebaseOperation_("刪除預約", `${booking.date || ""} ${booking.startTime || ""} ${booking.customerName || ""}`, booking, {});
-      } catch (err) {
-        console.warn("預約已刪除，但操作紀錄寫入失敗", err);
-      }
+      // GAS 刪除端已同步寫入操作紀錄，避免刪除後再多等一次 log API。
     }
 
     function bookingForFirestore_(booking) {
@@ -1382,6 +1392,7 @@
         state[key] = old;
       }
       mergeById('customers', 'id', patch.customers, c => ({ ...c, lineDisplayName: sanitizeLineDisplayName(c.lineDisplayName) }));
+      removeById('bookings', 'id', patch.removeBookings);
       mergeById('bookings', 'id', patch.bookings);
       mergeById('packages', 'id', patch.packages);
       mergeById('transactions', 'id', patch.transactions);
@@ -2931,21 +2942,17 @@
       if (!fuyuFirebaseDb || !fuyuFirebaseAuth || !fuyuFirebaseAuth.currentUser) throw new Error("Firebase 登入狀態已失效，請重新登入");
       const booking = (state.bookings || []).find(b => String(b.id) === String(bookingId));
       if (!booking) throw new Error("找不到這筆預約，請先重新整理資料");
-      const before = { ...booking };
       const patch = { ...(extraPatch || {}), status: String(newStatus || ""), updatedAt: new Date().toISOString() };
       const updated = { ...booking, ...patch };
-      const result = await apiPost({ action: "saveBookingAdmin", payload: updated });
+      const result = await apiPost({
+        action: "saveBookingAdmin",
+        payload: updated,
+        operationLabel: newStatus === "已取消" ? "同意取消預約" : "核准預約"
+      });
       applyBookingSaveResult(result);
       const saved = result.booking || updated;
-      renderHomeTab();
-      if (state.selectedDate) {
-        try { renderCalendarGrid(); renderDayBookings(); } catch (_) {}
-      }
-      try {
-        await logFirebaseOperation_(newStatus === "已取消" ? "同意取消預約" : "核准預約", `${saved.date || ""} ${saved.startTime || ""} ${saved.customerName || ""}`, before, saved);
-      } catch (err) {
-        console.warn("預約狀態已更新，但操作紀錄寫入失敗", err);
-      }
+      // applyBookingSaveResult 已更新並重繪受影響畫面，不再重複 render。
+      // 操作紀錄由同一筆 GAS 儲存 API 寫入，避免核准／取消後再多等一次 log API。
       return saved;
     }
 
@@ -4613,8 +4620,9 @@
       try {
       try {
         if (!await ensureBookingsForDate(dateStr, true)) throw new Error("無法載入目標月份預約，未送出預約");
-        await refreshBlockedSlotsForDate_(dateStr);
-      } catch (err) { showToast(err.message || "無法確認最新禁約／預約資料，未送出預約", true); return; }
+        // 禁約資料已在開啟／變更日期時載入；儲存時不再重複讀取 Firestore。
+        // 最終禁約檢查由 GAS 在寫入鎖內讀取 Sheets 執行，確保不因前端快取而放行衝突。
+      } catch (err) { showToast(err.message || "無法確認最新預約資料，未送出預約", true); return; }
       const slotInfo = findAdminBookingSlotConflicts();
       if (slotInfo.invalidRange) {
         showToast("結束時間必須晚於開始時間", true);
