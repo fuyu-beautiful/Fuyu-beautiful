@@ -4824,8 +4824,8 @@
       if (walletPreview) {
         const storedBack = completed ? getBookingStoredRefundPreviewA(booking, state.transactions || []) : 0;
         walletPreview.innerHTML = storedBack > 0
-          ? `<div class="flex items-center justify-between gap-3"><span><strong>儲值金自動回補</strong><small class="block text-[11px] opacity-75">依原結算扣抵退回會員餘額，不需另外選退款方式</small></span><strong class="text-emerald-700 whitespace-nowrap">+$${storedBack.toLocaleString()}</strong></div>`
-          : `<div class="flex items-center justify-between gap-3"><span><strong>儲值金回補</strong><small class="block text-[11px] opacity-75">此筆未辨識到儲值金扣抵</small></span><strong> $0 </strong></div>`;
+          ? `<div class="fuyu-wallet-refund-top"><span class="fuyu-wallet-refund-icon">↩</span><span class="fuyu-wallet-refund-status">系統自動處理</span></div><div class="fuyu-wallet-refund-main"><div><div class="fuyu-wallet-refund-title">會員儲值金回補</div><p>依原結帳扣抵金額退回會員餘額</p></div><strong>+$${storedBack.toLocaleString()}</strong></div><div class="fuyu-wallet-refund-foot"><span>✓ 不需手動勾選</span><span>✓ 不列入現金退款</span></div>`
+          : `<div class="fuyu-wallet-refund-top"><span class="fuyu-wallet-refund-icon is-muted">i</span><span class="fuyu-wallet-refund-status is-muted">本筆無儲值金扣抵</span></div><div class="fuyu-wallet-refund-main"><div><div class="fuyu-wallet-refund-title">會員儲值金回補</div><p>依目前可辨識的原結帳資料判斷</p></div><strong class="is-zero">$0</strong></div><div class="fuyu-wallet-refund-foot is-muted"><span>本筆不會產生儲值金回補</span></div>`;
         walletPreview.classList.toggle("hidden", !completed);
       }
       document.getElementById("db_cashRefundAmount").value = "0";

@@ -409,3 +409,29 @@ table { border-collapse: separate; border-spacing: 0; }
 #customerDetailHeader .detail-top-actions button[aria-label="關閉會員資料"] { flex: 0 0 40px; font-size: 24px; line-height: 1; }
 @keyframes fuyuModalIn { from { opacity: .65; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @media (prefers-reduced-motion: reduce) { #fuyuConfirmModal [role="dialog"] { animation: none; } }
+
+
+/* 2026-12-15：完成預約刪除時，清楚區分「系統儲值回補」與「人工現金退款」 */
+#deleteBookingModal .fuyu-wallet-refund-card {
+  border: 1px solid #b9dfce; border-radius: 1.15rem; padding: 1rem;
+  color: #174b3a; background: linear-gradient(135deg,#f0fbf5 0%,#fbfffc 62%,#eaf8f0 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9);
+}
+.fuyu-wallet-refund-top { display:flex; align-items:center; justify-content:space-between; gap:.6rem; }
+.fuyu-wallet-refund-icon { width:1.8rem; height:1.8rem; display:inline-flex; align-items:center; justify-content:center; border-radius:.65rem; background:#d7f2e3; color:#176344; font-weight:900; }
+.fuyu-wallet-refund-icon.is-muted { background:#edf0ed; color:#68766e; }
+.fuyu-wallet-refund-status { font-size:10px; font-weight:800; letter-spacing:.04em; color:#176344; background:#dff5e8; padding:.32rem .6rem; border-radius:999px; }
+.fuyu-wallet-refund-status.is-muted { color:#68766e; background:#edf0ed; }
+.fuyu-wallet-refund-main { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.85rem 0 .75rem; }
+.fuyu-wallet-refund-title { font-size:14px; font-weight:900; color:#214d3d; }
+.fuyu-wallet-refund-main p { margin-top:.22rem; font-size:11px; line-height:1.5; color:#648273; }
+.fuyu-wallet-refund-main strong { flex:0 0 auto; font-size:clamp(1.35rem,5vw,1.8rem); line-height:1; letter-spacing:-.03em; color:#08764d; font-weight:900; font-variant-numeric:tabular-nums; }
+.fuyu-wallet-refund-main strong.is-zero { color:#7b8981; }
+.fuyu-wallet-refund-foot { display:flex; flex-wrap:wrap; gap:.45rem 1rem; border-top:1px solid rgba(70,145,105,.16); padding-top:.65rem; font-size:10px; font-weight:700; color:#438064; }
+.fuyu-wallet-refund-foot.is-muted { color:#7b8981; }
+#deleteBookingModal .fuyu-cash-refund-card { border:1px solid #eaded4; border-radius:1.15rem; padding:1rem; background:#fffdfb; }
+.fuyu-refund-section-head { display:flex; align-items:center; gap:.65rem; }
+.fuyu-refund-icon { width:2.15rem; height:2.15rem; flex:0 0 auto; display:flex; align-items:center; justify-content:center; border-radius:.75rem; background:#f8eee3; font-size:1.05rem; }
+.fuyu-refund-tag { margin-left:auto; white-space:nowrap; border-radius:999px; padding:.3rem .55rem; background:#f5eee8; color:#8b6d5b; font-size:10px; font-weight:800; }
+#deleteBookingModal #db_cashRefundAmount:focus, #deleteBookingModal #db_refundMethod:focus { outline:2px solid rgba(180,126,91,.22); border-color:#bd9277; }
+@media (max-width:420px) { .fuyu-wallet-refund-main { align-items:flex-start; } .fuyu-wallet-refund-main strong { font-size:1.35rem; } .fuyu-wallet-refund-foot { flex-direction:column; gap:.3rem; } }
