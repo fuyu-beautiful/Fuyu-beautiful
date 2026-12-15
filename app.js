@@ -3530,6 +3530,25 @@
       updateSettleSummary();
     }
 
+    let fuyuConfirmResolver_ = null;
+    function showFuyuConfirm(options = {}) {
+      const modal = document.getElementById("fuyuConfirmModal");
+      if (!modal) return Promise.resolve(window.confirm(options.message || "確定要繼續嗎？"));
+      document.getElementById("fuyuConfirmTitle").textContent = options.title || "請確認操作";
+      document.getElementById("fuyuConfirmMessage").textContent = options.message || "";
+      const btn = document.getElementById("fuyuConfirmAccept");
+      btn.textContent = options.confirmText || "確認";
+      btn.className = `px-4 py-2.5 rounded-xl text-white font-extrabold shadow-sm ${options.tone === "warning" ? "bg-amber-700" : "bg-[#76513f]"}`;
+      modal.classList.remove("hidden");
+      return new Promise(resolve => { fuyuConfirmResolver_ = resolve; });
+    }
+    function resolveFuyuConfirm(accepted) {
+      const modal = document.getElementById("fuyuConfirmModal");
+      if (modal) modal.classList.add("hidden");
+      const resolve = fuyuConfirmResolver_; fuyuConfirmResolver_ = null;
+      if (resolve) resolve(!!accepted);
+    }
+
     async function handleConfirmSettle(e) {
       e.preventDefault();
       const bkId = document.getElementById("st_bookingId").value;
@@ -3560,7 +3579,7 @@
       if (packageId && method === "三堂套票" && finalPrice > 0) {
         return showToast("本次有套票外的加選金額，請改選現金、轉帳或扣儲值金收取加選費用；套票只扣堂。", true);
       }
-      if (confirmCashWithoutPackage && !confirm("這筆預約已指定套票或服務名稱含「套票」，但目前未選擇核銷套票。\n\n若繼續，將依目前所選付款方式結算且不扣套票堂數。確定要繼續嗎？")) return;
+      if (confirmCashWithoutPackage && !(await showFuyuConfirm({ title: "尚未選擇套票核銷", message: "這筆預約已指定套票或服務名稱含「套票」，但目前未選擇核銷套票。若繼續，將依目前付款方式結算，且不會扣除套票堂數。", confirmText: "仍要繼續", tone: "warning" }))) return;
       const settleSummary = [
         b ? `${b.customerName}｜${b.date} ${b.startTime}` : "",
         packageId
@@ -3568,7 +3587,7 @@
           : `本次結算金額 $${finalPrice.toLocaleString()}`,
         `付款方式：${method}${packageId && finalPrice > 0 ? `（收取加選項目費 $${finalPrice.toLocaleString()}）` : method === "三堂套票" ? "（只扣套票堂數，不收款）" : ""}`
       ].filter(Boolean).join("\n");
-      if (!confirm(`請再次確認完成結算：\n\n${settleSummary}\n\n確定後將入帳／扣堂，預約標記為已完成。`)) return;
+      if (!(await showFuyuConfirm({ title: "確認完成結帳", message: `${settleSummary}\n\n確認後將依付款方式入帳／扣堂，並將預約標記為「已完成」。此操作會產生正式帳務紀錄。`, confirmText: "確認完成結帳", tone: "success" }))) return;
 
       const submitBtn = document.getElementById("st_submitBtn");
       try {
@@ -3888,6 +3907,7 @@
       document.getElementById("sr_bookingId").value = b.id;
       document.getElementById("sr_bookingLabel").textContent = `${b.date} ${b.startTime} · ${b.customerName} · ${b.service || "未指定項目"}`;
       document.getElementById("sr_targetStatus").value = "尚未到來";
+      updateReversalTargetHint();
       document.getElementById("sr_cashRefundAmount").value = "0";
       document.getElementById("sr_refundMethod").value = "";
       document.getElementById("sr_reason").value = "";
@@ -3901,6 +3921,17 @@
     function closeSettlementReversalModal() {
       const modal = document.getElementById("settlementReversalModal");
       if (modal) modal.classList.add("hidden");
+    }
+
+    function updateReversalTargetHint() {
+      const target = document.getElementById("sr_targetStatus");
+      const hint = document.getElementById("sr_targetStatusHint");
+      if (!target || !hint) return;
+      const canceled = target.value === "取消";
+      hint.innerHTML = canceled
+        ? "<strong>取消預約：</strong>完成帳務回沖後，這筆預約保留為取消紀錄，不會再列入待服務預約。"
+        : "<strong>恢復待服務：</strong>完成帳務回沖後，預約回到未完成狀態，仍可重新安排或繼續服務。";
+      hint.className = `mt-2 rounded-xl border px-3 py-2 text-[11px] leading-relaxed ${canceled ? "border-rose-200 bg-rose-50 text-rose-800" : "border-sky-200 bg-sky-50 text-sky-800"}`;
     }
 
     function updateSettlementReversalSummary() {
@@ -4789,6 +4820,14 @@
       document.getElementById("db_bookingInfo").innerHTML = `<strong>${esc(booking.customerName || "未指定會員")}</strong><br>${esc(booking.date || "")} ${esc(booking.startTime || "")} · ${esc(booking.service || "未指定服務")}`;
       document.getElementById("db_completedWarning").classList.toggle("hidden", !completed);
       document.getElementById("db_refundFields").classList.toggle("hidden", !completed);
+      const walletPreview = document.getElementById("db_walletRefundPreview");
+      if (walletPreview) {
+        const storedBack = completed ? getBookingStoredRefundPreviewA(booking, state.transactions || []) : 0;
+        walletPreview.innerHTML = storedBack > 0
+          ? `<div class="flex items-center justify-between gap-3"><span><strong>儲值金自動回補</strong><small class="block text-[11px] opacity-75">依原結算扣抵退回會員餘額，不需另外選退款方式</small></span><strong class="text-emerald-700 whitespace-nowrap">+$${storedBack.toLocaleString()}</strong></div>`
+          : `<div class="flex items-center justify-between gap-3"><span><strong>儲值金回補</strong><small class="block text-[11px] opacity-75">此筆未辨識到儲值金扣抵</small></span><strong> $0 </strong></div>`;
+        walletPreview.classList.toggle("hidden", !completed);
+      }
       document.getElementById("db_cashRefundAmount").value = "0";
       document.getElementById("db_refundMethod").value = "";
       const maxCash = completed ? getBookingCashCollectedA(booking, state.transactions || []) : 0;
@@ -5971,7 +6010,7 @@
             </div>
             <div class="detail-top-actions flex items-center gap-1.5 shrink-0">
               <button type="button" onclick="closeCustomerDetailModal(); openCustomerEditModal('${escJs(cust.id)}')" class="px-2.5 py-1.5 rounded-lg bg-[#f3ece5] text-[11px] font-bold text-[#5c4638]">編輯</button>
-              <button type="button" onclick="${closeAction}" class="w-9 h-9 rounded-full bg-[#2f2622] text-white text-sm font-bold flex items-center justify-center shadow" title="關閉" aria-label="關閉">✕</button>
+              <button type="button" onclick="${closeAction}" class="w-10 h-10 rounded-full border border-[#eadbc9] bg-white text-[#6b5344] text-lg font-bold flex items-center justify-center shadow-sm hover:bg-[#f8f1eb]" title="關閉會員資料" aria-label="關閉會員資料">×</button>
             </div>
           </div>
           <div class="mt-2.5 grid grid-cols-2 gap-2">
@@ -7327,6 +7366,16 @@
         (!settlementId || String(t.sourceId || "").includes(`:SETTLE:${settlementId}:RECEIPT`)));
       if (receipt) return Math.max(0, safeMoney(receipt.cashPaid, 0));
       return Math.max(0, getBookingCashIncomeA(b, []));
+    }
+
+    // 依原結算紀錄估算需自動回補的儲值金；真正入帳仍由 GAS 後端核算。
+    function getBookingStoredRefundPreviewA(b, transactions = []) {
+      if (!b || !String(b.payMethod || "").includes("扣儲值金")) return 0;
+      const note = String(b.note || "");
+      const tagged = note.match(/\[儲值扣\$(\d+)/);
+      if (tagged) return Math.max(0, safeMoney(tagged[1], 0));
+      const cash = getBookingCashCollectedA(b, transactions);
+      return Math.max(0, safeMoney(b.finalPrice, 0) - cash);
     }
     function matchLegacyRefundExpensesA(transactions, expenses) {
       const matchedTransactions = new Set();

@@ -2915,6 +2915,7 @@
         <input type="hidden" id="db_bookingId" />
         <div id="db_bookingInfo" class="rounded-2xl bg-[#faf7f4] border border-[#eee2d8] p-3 text-sm leading-6 text-[#594747]"></div>
         <div id="db_completedWarning" class="hidden rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs leading-relaxed text-amber-900">這筆預約已完成結算。刪除時系統會依原結算紀錄回沖儲值／套票／優惠券；只有實際交付給客人的退款才需填寫下方金額。</div>
+        <div id="db_walletRefundPreview" class="hidden rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950"></div>
         <div id="db_refundFields" class="hidden space-y-2 rounded-2xl border border-[#eee2d8] p-3">
           <div><label class="block text-xs font-bold text-[#4a382f] mb-1">實際退款金額</label><input type="number" id="db_cashRefundAmount" min="0" step="1" value="0" class="w-full px-3 py-2.5 rounded-xl border border-[#decbb9] bg-white" /><p id="db_refundLimit" class="text-[10px] text-[#8b7365] mt-1"></p></div>
           <div><label class="block text-xs font-bold text-[#4a382f] mb-1">退款方式</label><select id="db_refundMethod" class="w-full px-3 py-2.5 rounded-xl border border-[#decbb9] bg-white"><option value="">未實際退款</option><option value="現金">現金</option><option value="轉帳">轉帳</option></select><p class="text-[10px] text-[#8b7365] mt-1">選擇現金或轉帳即可，不必手動輸入文字。</p></div>
@@ -2939,7 +2940,7 @@
         </div>
         <div>
           <label class="block font-bold text-[#4a382f] mb-1">退回後預約狀態 *</label>
-          <select id="sr_targetStatus" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white font-bold"><option value="尚未到來">退回為尚未到來（保留預約）</option><option value="取消">取消預約</option></select>
+          <select id="sr_targetStatus" onchange="updateReversalTargetHint()" class="w-full px-3 py-2.5 rounded-xl border border-[#decbb9] bg-white font-bold"><option value="尚未到來">恢復待服務（保留預約）</option><option value="取消">取消預約（保留取消紀錄）</option></select><div id="sr_targetStatusHint" class="mt-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] leading-relaxed text-sky-800"></div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div class="rounded-xl bg-orange-50 border border-orange-200 px-3 py-2"><div class="text-[10px] font-extrabold text-orange-900">現金退款與儲值回補是兩種不同金流</div><div class="text-[10px] text-orange-800 mt-0.5">下方只填實際交付給客人的現金／轉帳；儲值回補由系統按原結算自動處理。</div></div>
@@ -2949,6 +2950,15 @@
         <div><label class="block font-bold text-[#4a382f] mb-1">退回原因 *</label><input type="text" id="sr_reason" required maxlength="200" placeholder="例如：誤按完成、顧客取消、服務未執行" class="w-full px-3 py-2 rounded-xl border border-[#decbb9] bg-white" /></div>
         <div class="flex justify-end gap-2 pt-2 border-t border-[#f1e7dc]"><button type="button" onclick="closeSettlementReversalModal()" class="px-4 py-2 rounded-xl bg-[#f3ece5] text-[#6b5344] font-bold">返回</button><button type="submit" id="sr_submitBtn" class="px-4 py-2 rounded-xl bg-amber-700 text-white font-extrabold shadow">確認退回結算</button></div>
       </form>
+    </div>
+  </div>
+
+  <div id="fuyuConfirmModal" class="fixed inset-0 z-[95] modal-backdrop flex items-center justify-center p-4 hidden" role="dialog" aria-modal="true" aria-labelledby="fuyuConfirmTitle">
+    <div class="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl border border-[#eee2d8]">
+      <div class="w-11 h-11 rounded-2xl bg-[#f7eee7] text-[#76513f] flex items-center justify-center text-xl mb-3">✓</div>
+      <h3 id="fuyuConfirmTitle" class="text-lg font-extrabold text-[#33241d]">請確認操作</h3>
+      <p id="fuyuConfirmMessage" class="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#6b5344]"></p>
+      <div class="flex gap-2 mt-5"><button type="button" onclick="resolveFuyuConfirm(false)" class="flex-1 px-4 py-2.5 rounded-xl bg-[#f3ece5] text-[#6b5344] font-bold">返回檢查</button><button type="button" id="fuyuConfirmAccept" onclick="resolveFuyuConfirm(true)" class="flex-1 px-4 py-2.5 rounded-xl bg-[#76513f] text-white font-extrabold">確認</button></div>
     </div>
   </div>
 

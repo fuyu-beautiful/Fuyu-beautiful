@@ -400,3 +400,12 @@ table { border-collapse: separate; border-spacing: 0; }
 #deleteBookingModal input, #deleteBookingModal select, #settlementReversalModal input, #settlementReversalModal select { min-height:44px; font-size:14px; }
 #deleteBookingModal button, #settlementReversalModal button { transition:background-color .15s ease, transform .15s ease, box-shadow .15s ease; }
 #deleteBookingModal button:active, #settlementReversalModal button:active { transform:scale(.985); }
+
+
+/* 2026-12-15：帳務確認與回沖提示 */
+#fuyuConfirmModal [role="dialog"] { animation: fuyuModalIn .18s ease-out; }
+#db_walletRefundPreview { line-height: 1.5; }
+#sr_targetStatusHint { transition: background-color .15s ease, border-color .15s ease; }
+#customerDetailHeader .detail-top-actions button[aria-label="關閉會員資料"] { flex: 0 0 40px; font-size: 24px; line-height: 1; }
+@keyframes fuyuModalIn { from { opacity: .65; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { #fuyuConfirmModal [role="dialog"] { animation: none; } }
